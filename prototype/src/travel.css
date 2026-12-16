@@ -1,0 +1,130 @@
+.voyage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 22px;
+  align-items: start;
+}
+.voyage section {
+  background: var(--panel);
+  border: 1px solid var(--hair);
+  border-radius: 26px;
+  padding: clamp(16px, 2.5vw, 32px);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.voyage h2,
+.voyage .plain,
+.voyage .tick,
+.voyage .weigh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.voyage h2 {
+  margin: 0 0 14px;
+  letter-spacing: -0.03em;
+}
+.voyage .duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-block: 6px;
+}
+.voyage label {
+  display: block;
+  font-weight: 600;
+  margin-block: 8px;
+  min-width: 0;
+}
+.voyage .tick input {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  flex: none;
+  accent-color: var(--accent);
+}
+.voyage summary,
+.voyage .tick {
+  cursor: pointer;
+}
+.voyage small {
+  display: block;
+  line-height: 1.5;
+}
+.voyage .weigh {
+  justify-content: space-between;
+}
+.voyage .weigh input {
+  max-width: 100px;
+}
+.voyage article {
+  padding: 18px 0;
+  border-top: 1px solid var(--hair);
+  margin-top: 12px;
+}
+.voyage article strong {
+  font-size: 20px;
+}
+.voyage .ticket {
+  background: var(--hero);
+  color: #492c37;
+  padding: 22px;
+  border-radius: 20px;
+  margin-bottom: 24px;
+  border-bottom: 2px dashed var(--hair);
+}
+.voyage .ticket small {
+  color: inherit;
+}
+.voyage .ticket h2 {
+  margin-top: 10px;
+}
+.voyage .packLine {
+  display: grid;
+  grid-template-columns: auto 60px 1fr auto;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.packLine span {
+  display: grid;
+  place-items: center;
+  background: var(--page);
+  height: 64px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.packLine img {
+  width: 60px;
+  height: 64px;
+  object-fit: contain;
+}
+.voyage progress {
+  width: 100%;
+  height: 9px;
+  accent-color: var(--accent);
+}
+.voyage .primary {
+  margin-top: 14px;
+  width: 100%;
+}
+.voyage a {
+  color: var(--accent);
+}
+.voyage .minis {
+  flex-wrap: wrap;
+}
+.voyage .plain {
+  margin-top: 6px;
+  min-height: 44px;
+}
+@media (max-width: 760px) {
+  .voyage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .voyage .duo input {
+    padding-inline: 4px;
+  }
+  .personalNav:not(.shortcuts) button:last-child {
+    grid-column: 1/-1;
+  }
+}
