@@ -1,3 +1,4 @@
+import { Travel } from "./travel";
 import { useEffect, useState, useRef } from "react";
 import { Lock, LockOpen, Shuffle, Heart, Check } from "lucide-react";
 import { api, groups, Picture, type Item } from "./closet";
@@ -157,6 +158,7 @@ export function Stylist({
   );
   const labels: Record<string, string> = {
     looks: t("סטיילינג אישי", "Style studio"),
+    travel: t("תכנון נסיעה", "Travel planner"),
     calendar: t("יומן ותכנון", "Calendar"),
     dna: t("הסגנון שלי", "Style DNA"),
     insights: t("תובנות", "Insights"),
@@ -268,7 +270,20 @@ export function Stylist({
       </div>
       <h1>{labels[view]}</h1>
       {note && <p role="status">{note}</p>}
-      {data && view === "dna" ? (
+      {data && view === "travel" ? (
+        <Travel
+          {...{ lang, items, today, run, weather }}
+          plans={data.plans}
+          add={async (entry) => {
+            await api("style/actions", "POST", {
+              ...entry,
+              action: "plan",
+              offset,
+            });
+            await load(ctx, look);
+          }}
+        />
+      ) : data && view === "dna" ? (
         <DNA {...{ prefs, save, lang }} signals={data.signals} />
       ) : data && view === "calendar" ? (
         <Calendar

@@ -237,6 +237,55 @@ try {
   await p.locator(".revive button").first().click();
   await expect(p.locator('.fabric button[aria-pressed="true"]')).toHaveCount(1);
   await click("English");
+  await click("Travel planner");
+  await p.getByLabel("First city").fill("Paris");
+  await p.getByLabel("Day city 3").fill("Lyon");
+  await p.getByRole("combobox", { name: "Laundry" }).selectOption("1");
+  const route = "**/api/v1/style/forecast";
+  await p.route(route, (r) =>
+    r.fulfill({
+      json: { place: "Paris, FR", temperature: 19, rain: 25, score: 3 },
+    }),
+  );
+  await p.getByRole("button", { name: "Check forecast" }).first().click();
+  await expect(p.locator(".voyage")).toContainText("Paris, FR");
+  await p.unroute(route);
+  await p.route(route, (r) =>
+    r.fulfill({ contentType: "application/json", body: "null" }),
+  );
+  await p.getByRole("button", { name: "Check forecast" }).last().click();
+  await expect(p.locator(".voyage")).toContainText("Unavailable");
+  await p.unroute(route);
+  await p.getByLabel("Temperature 1").selectOption("2");
+  await expect(p.locator(".voyage")).not.toContainText("Paris, FR");
+  await p.getByLabel("Temperature 1").selectOption("3");
+  await click("Build and save");
+  await expect(p.locator(".packLine")).toHaveCount(3);
+  await p.locator(".packLine input").first().click();
+  await expect(p.locator(".voyage progress")).toHaveAttribute("value", "1");
+  await p.reload();
+  await click("Travel planner");
+  await expect(p.locator(".packLine input").first()).toBeChecked();
+  await p.getByRole("button", { name: "Add to calendar" }).last().click();
+  await expect(p.locator(".voyage")).toContainText("On calendar");
+  await click("עברית");
+  await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  if (shots)
+    await p.screenshot({ path: shots + "/Packing.png", fullPage: true });
+  await p.setViewportSize({ width: 1280, height: 900 });
+  if (shots)
+    await p.screenshot({ path: shots + "/Travel.png", fullPage: true });
+  await click("עריכת נסיעה");
+  if (shots)
+    await p.screenshot({ path: shots + "/Itinerary.png", fullPage: true });
+  await click("English");
+  await click("Cancel");
+  p.once("dialog", (dialog) => dialog.accept());
+  await click("Delete trip");
+  await expect(p.getByLabel("First city")).toHaveValue("");
   await click("Back to closet");
   for (const row of await (await p.request.get(url + "/api/v1/items")).json())
     expect(
