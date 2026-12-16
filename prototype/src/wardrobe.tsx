@@ -454,6 +454,24 @@ export function WardrobeApp() {
                 />
               </div>
             </section>
+            <div className="personalNav shortcuts">
+              {[
+                ["dna", t("היכרות · הסגנון שלי", "Meet your Style DNA")],
+                ["calendar", t("יומן ותכנון", "Calendar")],
+                ["insights", t("תובנות", "Insights")],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  onClick={() => {
+                    warn("");
+                    start("#" + key);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             {!mode && problem}
             {!!items.length && (
               <>

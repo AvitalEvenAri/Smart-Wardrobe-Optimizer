@@ -180,6 +180,63 @@ try {
   await click("English");
   await click("Undo wear");
   await expect(p.locator(".journal")).toContainText("Wear journal · 0");
+  await click("Style DNA");
+  await click("Minimal");
+  await click("navy");
+  await click("cream");
+  await click("pink");
+  await click("עברית");
+  await p.setViewportSize({ width: 1280, height: 900 });
+  await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  if (shots) await p.screenshot({ path: shots + "/DNA.png", fullPage: true });
+  await click("English");
+  await click("Save preferences");
+  await expect(
+    p.getByRole("combobox", { name: "Style", exact: true }),
+  ).toHaveValue("minimal");
+  await p.reload();
+  await click("Style studio");
+  await expect(
+    p.getByRole("combobox", { name: "Style", exact: true }),
+  ).toHaveValue("minimal");
+  await p.locator(".fabric").first().scrollIntoViewIfNeeded();
+  const area = await p.locator(".fabric").first().boundingBox();
+  await p.mouse.move(area.x + 36, area.y + 80);
+  await p.mouse.down();
+  await p.mouse.move(area.x + 160, area.y + 80, { steps: 7 });
+  await p.mouse.up();
+  await expect(p.getByText("Rated · Like")).toBeVisible();
+  await p.getByLabel("Event", { exact: true }).fill("ארוחת ערב");
+  await click("Plan outfit");
+  await expect(p.locator(".planner")).toContainText("ארוחת ערב");
+  await click("Next month");
+  await expect(p.locator(".planner article")).toHaveCount(0);
+  await click("Style this date");
+  await p.getByLabel("Event", { exact: true }).fill("Weekend");
+  await click("Plan outfit");
+  await expect(p.locator(".planner")).toContainText("Weekend");
+  await click("Cancel plan");
+  await expect(p.locator(".planner article")).toHaveCount(0);
+  await click("Today");
+  await expect(p.locator(".planner")).toContainText("ארוחת ערב");
+  await click("עברית");
+  await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  if (shots)
+    await p.screenshot({ path: shots + "/Calendar.png", fullPage: true });
+  await p.setViewportSize({ width: 390, height: 844 });
+  await click("לבשתי");
+  await expect(p.locator(".planner article")).toContainText("נלבש");
+  await click("תובנות");
+  await expect(p.locator(".revive button")).toHaveCount(1);
+  await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  if (shots)
+    await p.screenshot({ path: shots + "/Insights.png", fullPage: true });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await p.locator(".revive button").first().click();
+  await expect(p.locator('.fabric button[aria-pressed="true"]')).toHaveCount(1);
+  await click("English");
   await click("Back to closet");
   for (const row of await (await p.request.get(url + "/api/v1/items")).json())
     expect(
