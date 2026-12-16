@@ -18,10 +18,22 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from backend.auth import digest
 from backend.cloud import preview_host
-from backend.database import engine_for, items, looks, photos, sessions, users, wears
+from backend.database import (
+    engine_for,
+    items,
+    looks,
+    photos,
+    plans,
+    profiles,
+    sessions,
+    users,
+    wears,
+)
 from backend.export import export_closet
+from backend.forecast import forecast
 from backend.identity import COOKIE, check_role, router
 from backend.media import MAX_FILE, normalize
+from backend.personal import Preferences, learn, local_today
 from backend.preflight import legacy_row
 from backend.styling import complete, identity, rank
 from backend.vision import analyze
@@ -437,7 +449,39 @@ class WeatherCity(BaseModel):
     city: str = Field(min_length=1, max_length=100)
 
 
+@app.get("/api/v1/style/profile")
+def profile(auth: Auth):
+    db, uid, _ = auth
+    return db.scalar(sa.select(profiles.c.preferences).where(profiles.c.user_id == uid))
+
+
+@app.put("/api/v1/style/profile")
+def save_profile(data: Preferences, auth: Auth):
+    db, uid, _ = auth
+    preferences = data.model_dump()
+    db.execute(
+        insert(profiles)
+        .values(user_id=uid, preferences=preferences)
+        .on_conflict_do_update(
+            index_elements=[profiles.c.user_id], set_={"preferences": preferences}
+        )
+    )
+    return preferences
+
+
+class ForecastCity(WeatherCity):
+    day: date
+    hour: Literal[9, 14, 20]
+
+
+@app.post("/api/v1/style/forecast")
+def by_day(data: ForecastCity, auth: Auth):
+    return forecast(data.city, data.day, data.hour)
+
+
 class StyleContext(BaseModel):
+    offset: int = Field(default=0, ge=-720, le=840)
+    target: date | None = None
     occasion: Literal["casual", "work", "evening", "sport"] = "casual"
     weather: int = Field(default=3, ge=1, le=5)
     comfort: Literal[-1, 0, 1] = 0
@@ -446,8 +490,10 @@ class StyleContext(BaseModel):
 
 
 class StyleAction(BaseModel):
+    offset: int = Field(default=0, ge=-720, le=840)
+    event: str = Field(default="", max_length=100, pattern=r"^[^\x00]*$")
     pieces: list[UUID] = Field(min_length=1, max_length=9)
-    action: Literal["save", "unsave", "rate", "wear", "undo"]
+    action: Literal["save", "unsave", "rate", "wear", "undo", "plan", "cancel"]
     rating: Literal[-1, 0, 1] = 0
     reason: Literal["", "color", "comfort", "formal", "repeat", "style"] = ""
     day: date | None = None
@@ -473,8 +519,32 @@ def recommendations(data: StyleContext, auth: Auth):
         .where(wears.c.user_id == uid)
         .order_by(wears.c.day.desc(), wears.c.look_id)
     ).all()
+    prefs = Preferences(**(profile(auth) or {}))
+    learned = learn(closet, votes) if prefs.learn else None
+    scheduled = (
+        db.execute(
+            sa.select(plans.c.day, plans.c.occasion, plans.c.event, looks.c.pieces)
+            .join(looks)
+            .where(plans.c.user_id == uid)
+            .order_by(plans.c.day, plans.c.look_id)
+        )
+        .mappings()
+        .all()
+    )
     return {
-        "recommendations": rank(closet, data, {v.id: v for v in votes}, history, date.today()),
+        "plans": [dict(row) for row in scheduled],
+        "signals": [[(k, v) for k, v in counter.most_common(5) if v > 0] for counter in learned]
+        if learned
+        else [[], []],
+        "recommendations": rank(
+            closet,
+            data,
+            {v.id: v for v in votes},
+            history,
+            data.target or local_today(data.offset),
+            prefs.colors,
+            learned,
+        ),
         "looks": [
             {
                 "id": v.id,
@@ -493,6 +563,15 @@ def recommendations(data: StyleContext, auth: Auth):
 def style_action(data: StyleAction, auth: Auth):
     db, uid, _ = auth
     key = identity(data.pieces)
+    today = local_today(data.offset)
+    if data.action in ("plan", "cancel", "wear", "undo") and not data.day:
+        raise HTTPException(422, "Date required")
+    plan_key = sa.and_(plans.c.user_id == uid, plans.c.look_id == key, plans.c.day == data.day)
+    if data.action == "cancel":
+        db.execute(plans.delete().where(plan_key))
+        return Response(status_code=204)
+    if data.action == "plan" and data.day < today:
+        raise HTTPException(422, "Select today or a future date")
     if data.action == "undo":
         db.execute(
             wears.delete().where(
@@ -526,9 +605,19 @@ def style_action(data: StyleAction, auth: Auth):
         .values(user_id=uid, id=key, pieces=data.pieces, **changes)
         .on_conflict_do_update(index_elements=[looks.c.user_id, looks.c.id], set_=changes)
     )
+    if data.action == "plan":
+        details = dict(occasion=data.occasion, event=data.event.strip())
+        db.execute(
+            insert(plans)
+            .values(user_id=uid, look_id=key, day=data.day, **details)
+            .on_conflict_do_update(
+                index_elements=[plans.c.user_id, plans.c.look_id, plans.c.day], set_=details
+            )
+        )
     if data.action == "wear":
-        if not data.day or data.day > date.today():
+        if not data.day or data.day > today:
             raise HTTPException(422, "Wear date required")
+        db.execute(plans.delete().where(plan_key))
         db.execute(
             insert(wears)
             .values(user_id=uid, look_id=key, day=data.day, occasion=data.occasion)

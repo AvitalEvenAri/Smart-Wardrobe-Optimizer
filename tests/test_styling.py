@@ -98,3 +98,46 @@ def test_ambiguous_skirt_and_paired_shoes_abstain():
             buf = BytesIO()
             sheet.crop((x, 512, x + 512, 1024)).save(buf, "WEBP")
             assert "category" not in analyze(buf.getvalue())[0]
+
+
+def test_generalization_and_opt_out_inputs():
+    from backend.personal import learn
+
+    first = piece("Top", color="blue")
+    new = piece("Top", color="כחול")
+    alt = piece("Top", color="red")
+    bottom = piece("Bottom", color="black")
+    learned = learn([first], [Row(pieces=[first.id], rating=1, reason="")])
+    args = ([alt, new, bottom], StyleContext(), {}, [], date.today())
+    assert rank(*args)[0]["pieces"][0] == alt.id
+    suggested = rank(*args, learned=learned)[0]
+    assert suggested["pieces"][0] == new.id and "learned" in suggested["reasons"]
+    assert "palette" in rank(*args, preferred=["blue"])[0]["reasons"]
+    assert not any(learn([first], [Row(pieces=[first.id], rating=-1, reason="comfort")]))
+    assert learn([first], [Row(pieces=[first.id], rating=-1, reason="color")])[0]["blue"] == -1
+
+
+def test_city_day_and_time(monkeypatch):
+    from backend import forecast
+
+    def response(url, **params):
+        if "geocoding" in url:
+            return {"results": [dict(name="Haifa", country_code="IL", latitude=32, longitude=35)]}
+        assert params["timezone"] == "auto"
+        return {
+            "hourly": {
+                "time": ["2030-01-02T09:00", "2030-01-02T20:00"],
+                "apparent_temperature": [29, 8],
+                "precipitation_probability": [0, 65],
+            }
+        }
+
+    monkeypatch.setattr(forecast, "fetch", response)
+    d = date(2030, 1, 2)
+    assert forecast.forecast("Haifa", d, 9)["score"] == 4
+    assert forecast.forecast("Haifa", d, 20)["rain"] == 65
+    assert forecast.forecast("Haifa", d, 20)["score"] == 1
+    assert forecast.forecast("Haifa", d, 14) is None
+    assert forecast.forecast("Haifa", date(2030, 2, 2), 9) is None
+    monkeypatch.setattr(forecast, "fetch", lambda *a, **kw: {})
+    assert forecast.forecast("unknown", d, 9) is None

@@ -121,3 +121,22 @@ wears = sa.Table(
         ["user_id", "look_id"], ["style_looks.user_id", "style_looks.id"], ondelete="CASCADE"
     ),
 )
+
+profiles = sa.Table(
+    "style_profiles",
+    metadata,
+    sa.Column("user_id", sa.Uuid, sa.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column("preferences", sa.JSON, nullable=False),
+)
+plans = sa.Table(
+    "outfit_plans",
+    metadata,
+    sa.Column("user_id", sa.Uuid, primary_key=True),
+    sa.Column("look_id", sa.Uuid, primary_key=True),
+    sa.Column("day", sa.Date, primary_key=True),
+    sa.Column("occasion", sa.String(16), nullable=False),
+    sa.Column("event", sa.String(100), nullable=False),
+    sa.ForeignKeyConstraint(
+        ["user_id", "look_id"], ["style_looks.user_id", "style_looks.id"], ondelete="CASCADE"
+    ),
+)

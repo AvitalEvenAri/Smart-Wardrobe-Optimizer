@@ -245,6 +245,8 @@ def test_live_closet(database, tmp_path):
             assert b"user_id" not in archive.read("clothing_items.json")
             assert set(p for p in archive.namelist() if p.endswith(".json")) == {
                 "style_looks.json",
+                "style_profiles.json",
+                "outfit_plans.json",
                 "wear_events.json",
                 "clothing_items.json",
             }
@@ -342,7 +344,9 @@ async def test_private_looks_and_confirmed_wears(database, monkeypatch):
         own = (await post(suggest)).json()
         assert own["looks"][0]["saved"] and own["looks"][0]["reason"] == "style"
         assert len(own["history"]) == 1
-        assert (await post(suggest, b)).json() == dict(looks=[], history=[], recommendations=[])
+        assert (await post(suggest, b)).json() == dict(
+            looks=[], history=[], recommendations=[], plans=[], signals=[[], []]
+        )
         await client.put(
             "/api/v1/items/" + row["id"], headers=auth(a), json={**dress, "status": "laundry"}
         )
@@ -451,3 +455,55 @@ async def test_private_registration(database, monkeypatch):
         result = await client.post(path, json={**creds, "invite": code})
         assert result.status_code == 201 and code not in result.text
         assert (await client.post("/api/v1/login", json=creds)).status_code == 200
+
+
+@pytest.mark.anyio
+async def test_private_preferences_and_plans(database):
+    with database.begin() as db:
+        _, a = issue(db)
+        _, b = issue(db)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1/"
+        ) as client,
+    ):
+        prefs = dict(style="minimal", colors=["blue"])
+        profile = "style/profile"
+        assert (await client.put(profile, headers=auth(a), json=prefs)).status_code == 200
+        assert (await client.get(profile, headers=auth(a))).json()["colors"] == ["blue"]
+        assert (await client.get(profile, headers=auth(b))).json() is None
+        row = (
+            await client.post(
+                "items", headers=auth(a), json=dict(name="Dress", category="Dress", color="blue")
+            )
+        ).json()
+        today = datetime.now(UTC).date().isoformat()
+
+        async def act(verb, token=a, **extra):
+            return (
+                await client.post(
+                    "style/actions",
+                    headers=auth(token),
+                    json=dict(pieces=[row["id"]], day=today, action=verb, **extra),
+                )
+            ).status_code
+
+        async def snapshot(token=a):
+            return (await client.post("style/recommend", headers=auth(token), json={})).json()
+
+        assert await act("plan", b) == 422
+        assert await act("plan") == 204
+        assert await act("plan", event="Dinner") == 204
+        assert await act("cancel", b) == 204
+        assert (await snapshot(b))["plans"] == []
+        own = await snapshot()
+        assert len(own["plans"]) == 1 and own["plans"][0]["event"] == "Dinner"
+        assert not own["history"]
+        assert await act("wear") == 204
+        assert await act("rate", rating=1) == 204
+        worn = await snapshot()
+        assert not worn["plans"] and len(worn["history"]) == 1
+        assert worn["signals"][0] == [["blue", 1]]
+        await client.put(profile, headers=auth(a), json=dict(**prefs, learn=False))
+        assert (await snapshot())["signals"] == [[], []]

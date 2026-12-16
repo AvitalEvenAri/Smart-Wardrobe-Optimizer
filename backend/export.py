@@ -8,14 +8,14 @@ import sqlalchemy as sa
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 
-from backend.database import items, looks, photos, wears
+from backend.database import items, looks, photos, plans, profiles, wears
 
 
 def export_closet(db, uid):
     out = SpooledTemporaryFile(max_size=2**20)
     try:
         with ZipFile(out, "w", compression=ZIP_DEFLATED) as archive:
-            for table in (items, looks, wears):
+            for table in (items, looks, wears, profiles, plans):
                 columns = [c for c in table.c if c.name != "user_id"]
                 rows = db.execute(sa.select(*columns).where(table.c.user_id == uid)).mappings()
                 archive.writestr(

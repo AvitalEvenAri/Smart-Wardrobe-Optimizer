@@ -44,7 +44,8 @@ def check_role(db):
         sa.text("""SELECT row_security_active('users')
             AND row_security_active('clothing_items') AND row_security_active('sessions')
             AND row_security_active('accounts') AND row_security_active('item_photos')
-            AND row_security_active('style_looks') AND row_security_active('wear_events')""")
+            AND row_security_active('style_looks') AND row_security_active('wear_events')
+            AND row_security_active('style_profiles') AND row_security_active('outfit_plans')""")
     ):
         raise HTTPException(503, "Database role misconfigured")
 

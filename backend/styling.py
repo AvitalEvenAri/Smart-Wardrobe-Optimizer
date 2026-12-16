@@ -4,6 +4,8 @@ from collections import defaultdict
 from datetime import date
 from uuid import NAMESPACE_URL, uuid5
 
+from backend.personal import tone
+
 DRESS = {"casual": 2, "work": 4, "evening": 5, "sport": 1}
 BASE = {"Top", "Bottom", "Dress"}
 NEUTRAL = {
@@ -63,7 +65,7 @@ def palette(pieces):
     return -2 if len(vivid) > 2 else 0
 
 
-def rank(items, context, ratings, history, today: date):
+def rank(items, context, ratings, history, today: date, preferred=(), learned=None):
     """Bound search to 48 promising partial looks per silhouette, respecting pins."""
     groups = defaultdict(list)
     for i in items:
@@ -80,10 +82,18 @@ def rank(items, context, ratings, history, today: date):
     warmth = max(1, min(5, context.weather + context.comfort))
     target = DRESS[context.occasion]
 
+    def affinity(p):
+        bonus = 3 if tone(p) in preferred else 0
+        if learned:
+            colors, tags = learned
+            bonus += max(-3, min(3, colors[tone(p)] + tags[p.style_tag.strip().casefold()]))
+        return bonus
+
     def piece_score(p):
         score = min(4, max(-4, p.preference_score - 10)) + 3 * p.favorite
         score -= 4 * abs(p.weather - warmth) if p.weather else 3
         score -= 3 * abs(p.formal_level - target) if p.formal_level else 2
+        score += affinity(p)
         score -= recent.get(p.id, 0) * 0.55
         if p.category == "Activewear":
             score += 6 if context.occasion == "sport" else -5
@@ -95,6 +105,10 @@ def rank(items, context, ratings, history, today: date):
         vote = ratings.get(key)
         score = sum(piece_score(p) for p in parts) / len(parts) + color
         reasons = []
+        if any(tone(p) in preferred for p in parts):
+            reasons.append("palette")
+        if learned and any(affinity(p) > (3 if tone(p) in preferred else 0) for p in parts):
+            reasons.append("learned")
         tags = [p.style_tag.strip().casefold() for p in parts if p.style_tag.strip()]
         if len(tags) > 1 and len(set(tags)) == 1:
             score += 3
