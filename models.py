@@ -1,35 +1,51 @@
-class ClothingItem:
-    """
-    Represents one piece of clothing (like a shirt or pants).
-    It automatically calculates how much space (volume) it takes.
-    """
-    def __init__(self, name, category, color, weather, formal_level, usage_count=0, volume=None, preference_score=10):
-        self.name = name
-        self.category = category
-        self.color = color
-        self.weather = weather
-        self.formal_level = formal_level
-        self.usage_count = usage_count
-        self.preference_score = preference_score
+"""Shared, persistence-independent clothing rules for the legacy categories."""
 
-        # Automatically decide volume if it's not given
-        if volume is not None:
-            self.volume = volume
-        else:
-            cat_lower = self.category.lower()
-            # Big items like coats take more space (4 points)
-            if "coat" in self.name.lower() or "heavy" in self.name.lower():
-                self.volume = 4
-            # Small tops take little space (1 point)
-            elif "top" in cat_lower:
-                self.volume = 1
-            # Pants and others take medium space (2 points)
-            else:
-                self.volume = 2
+from dataclasses import dataclass, field
+from uuid import UUID, uuid4
+
+
+def rating(value: int) -> int:
+    if type(value) is not int or not 1 <= value <= 5:
+        raise ValueError("Expected an integer from 1 to 5.")
+    return value
+
+
+@dataclass(eq=False, repr=False)
+class ClothingItem:
+    name: str
+    category: str
+    color: str
+    weather: int
+    formal_level: int
+    usage_count: int = 0
+    volume: int | None = None
+    preference_score: int = 10
+    id: str = field(default_factory=lambda: str(uuid4()))
+
+    def __post_init__(self):
+        if not all(
+            isinstance(s, str) and s.strip() and "\x00" not in s
+            for s in (self.name, self.color, self.category)
+        ):
+            raise ValueError("Name, color and category are required.")
+        self.category = self.category.strip().capitalize()
+        if self.category not in ("Top", "Bottom"):
+            raise ValueError("Choose Top or Bottom.")
+        rating(self.weather)
+        rating(self.formal_level)
+        if self.volume is None:
+            heavy = any(word in self.name.lower() for word in ("coat", "heavy"))
+            self.volume = 4 if heavy else (1 if self.category == "Top" else 2)
+        if any(type(n) is not int for n in (self.usage_count, self.volume, self.preference_score)):
+            raise ValueError("Counters, volume and score must be integers.")
+        if self.usage_count < 0 or self.volume < 1:
+            raise ValueError("Invalid count or volume.")
+        if not isinstance(self.id, str):
+            raise ValueError("Invalid item identifier.")
+        self.id = str(UUID(self.id))
 
     def __repr__(self):
-        """
-        How the item looks when we print it in a list.
-        It uses spacing to make sure the columns are straight.
-        """
-        return f"{self.category.capitalize():<8} | {self.name:<15} ({self.color:<8}) | Vol: {self.volume} | Worn: {self.usage_count:<3} | Score: {self.preference_score}"
+        return (
+            f"{self.category:<8} | {self.name:<15} ({self.color:<8}) | "
+            f"Vol: {self.volume} | Worn: {self.usage_count:<3} | Score: {self.preference_score}"
+        )

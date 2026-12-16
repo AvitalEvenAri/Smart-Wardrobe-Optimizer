@@ -4,3 +4,11 @@ __pycache__/
 *.pyc
 .idea/
 wardrobe_data.json
+.local/
+.venv/
+.env.*
+!.env.example
+.pytest_cache/
+.ruff_cache/
+.coverage
+*.token

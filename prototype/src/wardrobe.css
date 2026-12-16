@@ -1,0 +1,505 @@
+body:has(.real) {
+  padding-bottom: 0;
+}
+.real main {
+  padding: 36px 0 80px;
+}
+.real .tools button,
+.filters label,
+.portrait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.real .tools button {
+  min-height: 44px;
+}
+.gate,
+.welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 5%;
+  border-radius: 36px;
+  padding: 5%;
+  background: var(--hero);
+  color: #502838;
+}
+.gate {
+  min-height: min(690px, 80vh);
+}
+.gate form {
+  width: min(390px, 48%);
+  background: var(--panel);
+  color: var(--text);
+  padding: 32px;
+  border-radius: 26px;
+}
+.gate form h1 {
+  font-size: 32px;
+}
+.gate p,
+.real dialog p {
+  margin: 10px 0 22px;
+}
+.gate a {
+  display: block;
+  color: var(--muted);
+  font-size: 15px;
+}
+.gate .primary {
+  width: 100%;
+}
+.fashion {
+  width: 46%;
+  position: relative;
+  aspect-ratio: 1;
+}
+.fashion .editorial {
+  position: absolute;
+  width: 76%;
+  transform: rotate(-7deg);
+  border-radius: 50% 50% 22px 22px;
+}
+.fashion .photo2 {
+  width: 55%;
+  right: 0;
+  bottom: 0;
+  transform: rotate(9deg);
+  box-shadow: 0 8px 20px #5b1d2e26;
+  border: 6px solid white;
+}
+.welcome {
+  padding: 24px 6%;
+  justify-content: space-between;
+  background: linear-gradient(110deg, #f7dfd9, #fff2ed);
+}
+.welcome p {
+  margin: 10px 0 20px;
+  color: #684250;
+}
+.decoration {
+  width: 40%;
+  max-width: 420px;
+  position: relative;
+  aspect-ratio: 2.1;
+}
+.decoration .product {
+  position: absolute;
+  width: 48%;
+  left: 10%;
+  transform: rotate(-14deg);
+  z-index: 1;
+}
+.decoration .product:nth-child(2) {
+  left: 43%;
+  transform: rotate(14deg);
+  z-index: 0;
+}
+.decoration .product:last-child {
+  left: 69%;
+  bottom: -2%;
+  width: 30%;
+  transform: rotate(8deg);
+}
+.filters {
+  display: flex;
+  gap: 12px;
+  margin-top: 30px;
+}
+.filters label,
+.filters select {
+  border: 1px solid var(--hair);
+  padding: 0 16px;
+  min-height: 46px;
+  background: var(--panel);
+  border-radius: 32px;
+}
+.filters label {
+  flex: 1;
+}
+.filters select {
+  width: auto;
+  max-width: 25%;
+}
+.filters input[type="search"] {
+  border: none;
+  background: none;
+  padding-inline: 2px;
+}
+.real .tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.real .tile {
+  overflow: hidden;
+  grid-template-rows: 100%;
+  grid-template-columns: 100%;
+}
+.real .placeholder {
+  width: 44%;
+  height: 44%;
+  stroke-width: 1;
+  color: #684250;
+}
+.real .circle[aria-pressed="true"],
+.real [role="alert"] {
+  color: #b72750;
+}
+.night .real [role="alert"] {
+  color: #ffa0b6;
+}
+.real .blank {
+  margin-block: 28px;
+}
+.real .card small {
+  overflow-wrap: anywhere;
+}
+.real fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.real fieldset > label {
+  display: block;
+  margin-bottom: 15px;
+}
+.real fieldset .worn {
+  display: flex;
+}
+.real .pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 15px;
+  font-size: 14px;
+}
+.real form input,
+.real form select {
+  font-size: 16px;
+}
+.real .portrait {
+  justify-content: center;
+  margin-bottom: 14px;
+}
+.portrait img {
+  width: 55%;
+  height: 158px;
+  object-fit: contain;
+}
+.real dialog input[type="file"] {
+  max-width: 100%;
+}
+.real dialog > div > input {
+  margin-bottom: 20px;
+}
+.real .sheetTitle {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  z-index: 2;
+  padding-block: 6px;
+}
+.real button:disabled {
+  opacity: 0.6;
+}
+.real .sheet {
+  padding-top: 8px;
+}
+@media (max-width: 740px) {
+  .real main {
+    padding-top: 18px;
+  }
+  .real .tools {
+    gap: 13px;
+    font-size: 14px;
+  }
+  .real .tools .lucide {
+    width: 17px;
+  }
+  .real .logo {
+    font-size: 27px;
+  }
+  .real .logo svg {
+    width: 23px;
+  }
+  .gate {
+    flex-direction: column;
+    padding: 18px 12px;
+    gap: 20px;
+  }
+  .fashion {
+    width: 60%;
+    max-width: 230px;
+  }
+  .gate form {
+    width: 100%;
+    padding: 20px;
+  }
+  .gate h1 {
+    font-size: 26px;
+  }
+  .welcome {
+    position: relative;
+    padding: 24px;
+    border-radius: 26px;
+  }
+  .welcome .actions {
+    gap: 6px;
+  }
+  .welcome .actions button {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .decoration {
+    position: absolute;
+    inset-inline-end: 5%;
+    top: 19%;
+    width: 36%;
+  }
+  .welcome h1 {
+    font-size: 26px;
+  }
+  .filters {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 18px;
+  }
+  .filters label {
+    flex-basis: 100%;
+  }
+  .filters select {
+    flex: 1;
+    max-width: 50%;
+    font-size: 14px;
+    padding-inline: 10px;
+  }
+  .real .chips {
+    margin-block: 10px;
+  }
+}
+@media (max-width: 360px) {
+  .real .logo svg,
+  .decoration {
+    display: none;
+  }
+  .welcome {
+    padding: 16px;
+  }
+}
+.scan {
+  border-radius: 18px;
+  background: var(--neutral);
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.scan small,
+.studio small {
+  display: block;
+  color: var(--muted);
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.region {
+  display: grid;
+  grid-template-columns: 40% 1fr;
+  gap: 8px;
+  align-items: center;
+  background: var(--panel);
+  margin-top: 10px;
+  border-radius: 14px;
+  padding: 10px;
+}
+.region img {
+  width: 100%;
+  height: 104px;
+  object-fit: contain;
+}
+.scan .plain,
+.studio button,
+.studio summary {
+  min-height: 44px;
+}
+.studio summary {
+  cursor: pointer;
+  padding-top: 9px;
+}
+.studio h1 {
+  margin: 12px 0 26px;
+  font-size: clamp(32px, 4vw, 54px);
+}
+.composer,
+.journal,
+.ensemble,
+.composer aside {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.composer {
+  grid-template-columns: minmax(220px, 27%) minmax(0, 1fr);
+  align-items: start;
+}
+.composer aside,
+.composer section,
+.journal section {
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 22px;
+  border: 1px solid var(--hair);
+  min-width: 0;
+}
+.composer aside {
+  background: var(--hero);
+  color: #492c37;
+  gap: 12px;
+}
+.composer aside small {
+  color: inherit;
+}
+.studio input,
+.studio select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  padding: 9px 12px;
+  color: var(--text);
+  background: var(--page);
+  font-size: 16px;
+  min-height: 44px;
+  margin: 5px 0;
+}
+.ensemble {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+.ensemble article,
+.composer aside > * {
+  min-width: 0;
+}
+.fabric {
+  border-radius: 20px;
+  height: clamp(160px, 22vw, 294px);
+  background: var(--neutral);
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.fabric img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  position: absolute;
+  padding: 12px;
+}
+.fabric .placeholder {
+  width: 36%;
+  height: 36%;
+  color: var(--muted);
+}
+.fabric .circle {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  width: 44px;
+}
+.studio [aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--accent);
+  border-radius: 28px;
+}
+.studio .plain {
+  padding: 6px 12px;
+}
+.studio .controls {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.studio .controls input,
+.studio .controls select {
+  width: auto;
+}
+.composer section > p {
+  text-align: center;
+  color: var(--muted);
+  margin: 15px 0;
+}
+.journal {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 22px;
+}
+.journal h2 {
+  font-size: 21px;
+  margin-bottom: 14px;
+}
+.journal section {
+  max-height: 360px;
+  overflow: auto;
+}
+.journal section > div {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--hair);
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.journal button {
+  text-align: start;
+}
+.welcome .actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  .composer,
+  .journal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .composer aside,
+  .ensemble {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .composer aside,
+  .composer section {
+    padding: 14px;
+  }
+  .composer aside details,
+  .composer aside small {
+    grid-column: 1/-1;
+  }
+  .studio .controls button {
+    padding-inline: 12px;
+    font-size: 15px;
+  }
+  .studio h1 {
+    margin: 4px 0 14px;
+  }
+  .studio select {
+    padding-inline: 6px;
+  }
+}
+.attributes summary {
+  cursor: pointer;
+  padding-block: 12px;
+}
+.journal .plain {
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  .ensemble article:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+  .ensemble article:last-child:nth-child(odd) .fabric {
+    height: 134px;
+  }
+}
