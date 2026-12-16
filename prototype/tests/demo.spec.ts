@@ -33,6 +33,7 @@ test("Hebrew, switch design in place, toggle language and dark mode, keep the ch
   page,
 }) => {
   const verify = await load(page);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "Soft");
   await button(page, "לוק הבא").click();
   for (const theme of ["Bold", "Soft", "Studio"]) {
     await button(page, "בחירת עיצוב").click();

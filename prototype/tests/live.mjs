@@ -1,0 +1,193 @@
+import { chromium } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+const [url, dir, source] = process.argv.slice(2);
+const browser = await chromium.launch({
+  executablePath: existsSync("/usr/bin/chromium")
+    ? "/usr/bin/chromium"
+    : undefined,
+});
+try {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  p.setDefaultTimeout(4500);
+  p.on("pageerror", (e) => console.error(e.name));
+  const click = (name) => p.getByRole("button", { name, exact: true }).click();
+  const user = randomUUID(),
+    password = randomUUID();
+  async function credentials(login, create = true) {
+    if (create) await click("Register");
+    await p.locator("[name=username]").fill(login);
+    await p.locator("[name=password]").fill(password);
+    await click(create ? "Create account" : "Sign in");
+    await expect(p.getByRole("heading", { name: "My closet" })).toBeVisible();
+  }
+  await p.goto(url);
+  await click("English");
+  await credentials(user);
+  await click("Add item");
+  await p
+    .locator("input[multiple]")
+    .setInputFiles([dir + "/shirt.jpg", dir + "/shirt.jpg"]);
+  await p.getByLabel("Item name").fill("First");
+  await click("Save & next");
+  await expect(p.getByLabel("Item name")).toHaveValue("");
+  await p.getByLabel("Item name").fill("Second");
+  await click("Save");
+  await expect(p.locator(".card")).toHaveCount(2);
+  await p.reload();
+  await expect(p.locator(".card img")).toHaveCount(2);
+  const photo = await p.locator(".card img").first().getAttribute("src");
+  expect((await p.request.get(url + photo)).status()).toBe(200);
+  await p.getByText("First", { exact: true }).click();
+  await p.getByLabel("Item name").fill("Blouse");
+  await p.locator("dialog select").nth(1).selectOption("laundry");
+  await click("Save");
+  await click("Favorite Blouse");
+  await click("Favorites");
+  await expect(p.locator(".card")).toHaveCount(1);
+  await expect(p.locator(".card")).toContainText("Laundry");
+  await click("Favorites");
+  await p.getByText("Second", { exact: true }).click();
+  await click("Delete item");
+  await click("Confirm deletion");
+  await expect(p.locator(".card")).toHaveCount(1);
+  const privateImage = await p.locator(".card img").first().getAttribute("src");
+  await click("Sign out");
+  await credentials(randomUUID());
+  await expect(p.locator(".card")).toHaveCount(0);
+  expect((await p.request.get(url + privateImage)).status()).toBe(404);
+  await click("Style studio");
+  await expect(p.locator(".composer")).toContainText("Add an available dress");
+  await click("Back to closet");
+  await click("Add item");
+  await p.locator("input[multiple]").setInputFiles(dir + "/pair.webp");
+  await click("Identify & cut out");
+  await expect(p.locator(".region")).toHaveCount(2);
+  await click("Review all cutouts");
+  await expect(p.getByRole("button", { name: "Save & next" })).toBeVisible();
+  await click("Remove photo");
+  await expect(
+    p.getByRole("button", { name: "Save", exact: true }),
+  ).toBeVisible();
+  await p.keyboard.press("Escape");
+  await click("Add item");
+  await p.locator("input[multiple]").setInputFiles(dir + "/pants.webp");
+  await click("Identify & cut out");
+  await expect(p.locator(".region")).toContainText("Trousers");
+  const shots = process.env.FORMA_SHOTS;
+  if (shots) await p.screenshot({ path: shots + "/Recognition.png" });
+  await click("Use cutout");
+  await expect(p.getByLabel("Item name")).toHaveValue("Trousers");
+  await p.getByLabel("Item name").fill("מכנסי פשתן");
+  await click("Save");
+  await expect(p.locator(".card")).toHaveCount(1);
+  const headers = { "X-Forma": "1" };
+  for (const [name, category, color, file] of [
+    ["חולצת פולו", "Top", "כחול כהה", "top"],
+    ["חצאית סאטן", "Bottom", "שמנת", "skirt"],
+    ["נעלי עור", "Footwear", "חום", "shoes"],
+  ]) {
+    const response = await p.request.post(url + "/api/v1/items/with-photo", {
+      headers,
+      multipart: {
+        fields: JSON.stringify({
+          name,
+          category,
+          color,
+          weather: 3,
+          formal_level: 2,
+        }),
+        photo: {
+          name: file + ".webp",
+          mimeType: "image/webp",
+          buffer: readFileSync(dir + "/" + file + ".webp"),
+        },
+      },
+    });
+    expect(response.status()).toBe(201);
+  }
+  await p.reload();
+  await p.getByText("חולצת פולו", { exact: true }).click();
+  await click("Style this item");
+  await expect(p.locator(".ensemble article")).toHaveCount(3);
+  await expect(
+    p.getByRole("button", { name: "Lock חולצת פולו" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const swap = p.locator(".ensemble select").nth(1);
+  const before = await swap.inputValue();
+  await click("Remix");
+  await expect(swap).not.toHaveValue(before);
+  await swap.selectOption(before);
+  await expect(swap).toHaveValue(before);
+  await click("Save look");
+  await click("Dislike");
+  await p.getByLabel("Why?").selectOption("comfort");
+  await click("Wore it");
+  await expect(p.locator(".journal")).toContainText("Wear journal · 1");
+  await p.reload();
+  await click("Style studio");
+  await expect(p.locator(".journal")).toContainText("Wear journal · 1");
+  await p
+    .locator(".journal section")
+    .first()
+    .getByRole("button")
+    .first()
+    .click();
+  await expect(p.getByLabel("Why?")).toHaveValue("comfort");
+  await click("Like");
+  await click("עברית");
+  await expect(p.locator(".ensemble img")).toHaveCount(3);
+  await expect(p.locator(".studio")).toBeEnabled();
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  if (shots)
+    await p.screenshot({ path: shots + "/Mobile.png", fullPage: true });
+  await p.setViewportSize({ width: 1300, height: 900 });
+  if (shots)
+    await p.screenshot({ path: shots + "/Studio.png", fullPage: true });
+  await click("מצב תצוגה");
+  await p.setViewportSize({ width: 360, height: 800 });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360,
+  );
+  await click("מצב תצוגה");
+  await click("English");
+  await click("Undo wear");
+  await expect(p.locator(".journal")).toContainText("Wear journal · 0");
+  await click("Back to closet");
+  for (const row of await (await p.request.get(url + "/api/v1/items")).json())
+    expect(
+      (
+        await p.request.delete(url + "/api/v1/items/" + row.id, { headers })
+      ).status(),
+    ).toBe(204);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await click("Sign out");
+  await credentials(user, false);
+  await expect(p.locator(".card")).toContainText("Blouse");
+  await expect(p.locator(".card .love")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await click("Import");
+  await p.locator("dialog input").setInputFiles(source);
+  await click("Preview import");
+  await expect(p.locator("dialog")).toContainText("New 12");
+  await click("Confirm import");
+  await expect(p.locator(".card")).toHaveCount(13);
+  await click("Import");
+  await p.locator("dialog input").setInputFiles(source);
+  await click("Preview import");
+  await expect(p.locator("dialog")).toContainText("Existing 12");
+  await p.keyboard.press("Escape");
+  await click("עברית");
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await p.setViewportSize({ width: 1300, height: 900 });
+  await expect(p.locator(".card")).toHaveCount(13);
+} finally {
+  await browser.close();
+}

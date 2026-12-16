@@ -25,11 +25,11 @@ export function useDemo() {
   const query = new URLSearchParams(location.search);
   const [lang, setLang] = useState(query.get("lang") === "en" ? 1 : 0);
   const [theme, setTheme] = useState<Theme>(
-    query.get("theme") === "Soft"
-      ? "Soft"
+    query.get("theme") === "Studio"
+      ? "Studio"
       : query.get("theme") === "Bold"
         ? "Bold"
-        : "Studio",
+        : "Soft",
   );
   const [dark, setDark] = useState(false);
   const [page, setPage] = useState<Page>("today");

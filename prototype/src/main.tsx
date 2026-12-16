@@ -285,4 +285,12 @@ function App() {
     </Demo.Provider>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  document.documentElement.hasAttribute("data-live") ? (
+    <WardrobeApp />
+  ) : (
+    <App />
+  ),
+);
+import { WardrobeApp } from "./wardrobe";
+import "./wardrobe.css";
