@@ -238,6 +238,16 @@ def test_live_closet(database, tmp_path):
             check=True,
             timeout=90,
         )
+        from zipfile import ZipFile
+
+        with ZipFile(tmp_path / "export.zip") as archive:
+            assert len([p for p in archive.namelist() if p.endswith(".webp")]) == 2
+            assert b"user_id" not in archive.read("clothing_items.json")
+            assert set(p for p in archive.namelist() if p.endswith(".json")) == {
+                "style_looks.json",
+                "wear_events.json",
+                "clothing_items.json",
+            }
         with database.connect() as conn:
             import io
 
@@ -379,3 +389,65 @@ async def test_private_photo_analysis(database):
         assert (await client.post(path, headers=auth(a), files=files)).json()["duplicate"] == key
         assert (await client.post(path, headers=auth(b), files=files)).json()["duplicate"] is None
         await client.delete("/api/v1/items/" + key, headers=auth(a))
+
+
+@pytest.mark.anyio
+async def test_cloud_gateway(database, monkeypatch):
+    monkeypatch.setattr("backend.api.PREVIEW_HOST", "test")
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client,
+    ):
+        assert (await client.get("/api/v1/export")).status_code == 401
+        assert (await client.get("/", headers={"host": "localhost"})).status_code == 400
+        path = "/api/v1/register"
+        creds = dict(username=str(uuid4()), password=str(uuid4()))
+        client.headers.update({"X-Forma": "1", "X-Forwarded-Proto": "https"})
+        for origin in ("http://test", "https://foreign.invalid", "null"):
+            assert (
+                await client.post(path, json=creds, headers={"origin": origin})
+            ).status_code == 403
+        response = await client.post(path, json=creds, headers={"origin": "https://test"})
+        assert response.status_code == 201
+        assert "secure" in response.headers["set-cookie"].lower()
+        assert (await client.get("https://test/api/v1/me")).status_code == 200
+
+
+def test_backup_restore(database, tmp_path):
+    from backend.cloud import snapshot
+
+    bindir = Path(os.getenv("PG_BIN") or Path(shutil.which("initdb")).parent)
+    socket = database.url.query["host"]
+    with database.begin() as conn:
+        issue(conn)
+        expected = conn.scalar(sa.select(sa.func.count()).select_from(items))
+    path = snapshot(bindir, socket, tmp_path)
+    assert path.stat().st_mode & 0o077 == 0
+    args = ["-U", "owner", "-h", socket]
+    subprocess.run([bindir / "createdb", *args, "restored"], check=True)
+    subprocess.run([bindir / "pg_restore", *args, "-e", "-d", "restored", path], check=True)
+    import psycopg
+
+    with psycopg.connect(host=socket, user="owner", dbname="restored") as c:
+        assert c.execute("select count(*) from sessions").fetchone()[0] == 0
+        assert c.execute("select count(*) from clothing_items").fetchone()[0] == expected
+
+
+@pytest.mark.anyio
+async def test_private_registration(database, monkeypatch):
+    code = str(uuid4())
+    monkeypatch.setenv("FORMA_INVITE", code)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test", headers={"X-Forma": "1"}
+        ) as client,
+    ):
+        creds = dict(username=str(uuid4()), password=str(uuid4()))
+        path = "/api/v1/register"
+        for value in ["", str(uuid4())]:
+            result = await client.post(path, json={**creds, "invite": value})
+            assert result.status_code == 403 and code not in result.text
+        result = await client.post(path, json={**creds, "invite": code})
+        assert result.status_code == 201 and code not in result.text
+        assert (await client.post("/api/v1/login", json=creds)).status_code == 200

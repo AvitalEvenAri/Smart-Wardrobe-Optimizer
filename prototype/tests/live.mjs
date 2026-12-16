@@ -39,10 +39,34 @@ try {
   await expect(p.locator(".card img")).toHaveCount(2);
   const photo = await p.locator(".card img").first().getAttribute("src");
   expect((await p.request.get(url + photo)).status()).toBe(200);
+  // A separate desktop session shares the mobile closet, but not its cookie.
+  const desk = await browser.newPage({
+    viewport: { width: 1366, height: 900 },
+  });
+  await desk.goto(url);
+  expect((await desk.request.get(url + photo)).status()).toBe(401);
+  await desk.getByRole("button", { name: "English" }).click();
+  await desk.locator("[name=username]").fill(user);
+  await desk.locator("[name=password]").fill(password);
+  await desk.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(desk.locator(".card img")).toHaveCount(2);
+  expect((await desk.request.get(url + photo)).status()).toBe(200);
+  const archive = desk.waitForEvent("download");
+  await desk.getByRole("link", { name: "Download archive" }).click();
+  await (await archive).saveAs(dir + "/export.zip");
   await p.getByText("First", { exact: true }).click();
   await p.getByLabel("Item name").fill("Blouse");
   await p.locator("dialog select").nth(1).selectOption("laundry");
   await click("Save");
+  await expect(p.locator(".card").filter({ hasText: "Blouse" })).toHaveCount(1);
+  await desk.reload();
+  await expect(
+    desk.locator(".card").filter({ hasText: "Blouse" }),
+  ).toContainText("Laundry");
+  await desk.getByRole("button", { name: "Sign out" }).click();
+  await expect(desk.locator("[name=password]")).toBeVisible();
+  expect((await desk.request.get(url + photo)).status()).toBe(401);
+  await desk.close();
   await click("Favorite Blouse");
   await click("Favorites");
   await expect(p.locator(".card")).toHaveCount(1);

@@ -127,24 +127,29 @@ export function WardrobeApp() {
           ? logged
             ? t("החיבור הסתיים, יש להיכנס שוב", "Session ended. Sign in again")
             : t("פרטי הכניסה שגויים", "Invalid credentials")
-          : e === 409
+          : e === 403
             ? t(
-                "השם תפוס או שקיימים נתונים סותרים",
-                "Name taken or conflicting records",
+                "הגישה נדחתה. בדקו את קוד ההרשמה ואת כתובת האתר.",
+                "Access denied. Check the registration code and site address.",
               )
-            : e === 413
-              ? t("הקובץ גדול מדי", "File too large")
-              : e === 429
-                ? t("נסו שוב בעוד דקה", "Try again in a minute")
-                : e === 422
-                  ? t(
-                      "בדקו את השדות ואת סוג הקובץ",
-                      "Check the fields and file format",
-                    )
-                  : t(
-                      "הפעולה נכשלה. נסו שוב.",
-                      "Could not complete this action. Try again.",
-                    ),
+            : e === 409
+              ? t(
+                  "השם תפוס או שקיימים נתונים סותרים",
+                  "Name taken or conflicting records",
+                )
+              : e === 413
+                ? t("הקובץ גדול מדי", "File too large")
+                : e === 429
+                  ? t("נסו שוב בעוד דקה", "Try again in a minute")
+                  : e === 422
+                    ? t(
+                        "בדקו את השדות ואת סוג הקובץ",
+                        "Check the fields and file format",
+                      )
+                    : t(
+                        "הפעולה נכשלה. נסו שוב.",
+                        "Could not complete this action. Try again.",
+                      ),
       );
     } finally {
       wait(false);
@@ -307,8 +312,8 @@ export function WardrobeApp() {
               <h1>{t("הארון האישי שלך", "Your own closet")}</h1>
               <p>
                 {register
-                  ? t("יצירת חשבון מקומי חדש", "Create a local account")
-                  : t("כניסה לחשבון המקומי", "Sign in to your local account")}
+                  ? t("יצירת חשבון חדש", "Create an account")
+                  : t("כניסה לחשבון האישי", "Sign in to your closet")}
               </p>
               <label>
                 {t("שם משתמש", "Username")}
@@ -331,6 +336,19 @@ export function WardrobeApp() {
                   autoComplete={register ? "new-password" : "current-password"}
                 />
               </label>
+              {register &&
+                document.documentElement.hasAttribute("data-invite") && (
+                  <label>
+                    {t("קוד הרשמה פרטי", "Private registration code")}
+                    <input
+                      type="password"
+                      name="invite"
+                      required
+                      autoComplete="off"
+                      maxLength={256}
+                    />
+                  </label>
+                )}
               {register && (
                 <p>
                   {t(
@@ -412,6 +430,13 @@ export function WardrobeApp() {
                     <Upload />
                     {t("ייבוא", "Import")}
                   </button>
+                  <a
+                    className="secondary export"
+                    href="/api/v1/export"
+                    download="forma-closet.zip"
+                  >
+                    {t("הורדת עותק אישי", "Download archive")}
+                  </a>
                 </div>
               </div>
               <div aria-hidden className="decoration" dir="ltr">
