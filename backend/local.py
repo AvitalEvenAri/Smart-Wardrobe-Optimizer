@@ -15,13 +15,19 @@ from backend.database import engine_for
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main():
+def main(*, cloud=False, prepare_only=False):
     bindir = Path(os.getenv("PG_BIN") or Path(shutil.which("initdb") or "/missing/initdb").parent)
+    if cloud and not (bindir / "initdb").is_file():
+        from importlib.util import find_spec
+
+        package = find_spec("pgserver")
+        if package and package.origin:
+            bindir = Path(package.origin).parent / "pginstall" / "bin"
     if not (bindir / "initdb").is_file():
         raise SystemExit("Set PG_BIN to the PostgreSQL bin directory.")
     if not (ROOT / "prototype/dist/index.html").is_file():
         raise SystemExit("Build the client first: cd prototype && npm ci && npm run build")
-    data = ROOT / ".local" / "pgdata"
+    data = ROOT / ".local" / ("cloud-pgdata" if cloud else "pgdata")
     data.parent.mkdir(exist_ok=True, mode=0o700)
 
     def pg(tool, *args):
@@ -53,6 +59,14 @@ def main():
                 conn.exec_driver_sql((ROOT / "backend/grants.sql").read_text())
             owner.dispose()
             del os.environ["MIGRATION_DATABASE_URL"]
+            if cloud:
+                from backend.cloud import serve, snapshot
+
+                if prepare_only:
+                    snapshot(bindir, sock, data.parent / "cloud-backups")
+                    return
+
+                return serve(bindir, sock, data.parent / "cloud-backups")
             uvicorn.run(
                 "backend.api:app",
                 host="127.0.0.1",

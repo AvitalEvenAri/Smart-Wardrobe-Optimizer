@@ -17,7 +17,9 @@ from sqlalchemy.dialects.postgresql import insert
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from backend.auth import digest
+from backend.cloud import preview_host
 from backend.database import engine_for, items, looks, photos, sessions, users, wears
+from backend.export import export_closet
 from backend.identity import COOKIE, check_role, router
 from backend.media import MAX_FILE, normalize
 from backend.preflight import legacy_row
@@ -142,7 +144,11 @@ async def lifespan(app):
 app = FastAPI(
     title="Smart Wardrobe", version="0.2.0", lifespan=lifespan, docs_url=None, redoc_url=None
 )
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "test"])
+PREVIEW_HOST = preview_host() if os.getenv("CODEX_PREVIEW_HOST") else None
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=[PREVIEW_HOST] if PREVIEW_HOST else ["localhost", "127.0.0.1", "test"],
+)
 app.include_router(router)
 
 
@@ -158,6 +164,16 @@ async def invalid_input(request: Request, exc):
 
 @app.middleware("http")
 async def private_responses(request: Request, call_next):
+    if host := PREVIEW_HOST:
+        # The private gateway terminates TLS. Never infer the origin from forwarded headers.
+        if request.headers.get("host") != host:
+            return Response(status_code=400)
+        if request.method not in ("GET", "HEAD", "OPTIONS") and (
+            request.headers.get("origin") != "https://" + host
+            or request.headers.get("x-forma") != "1"
+        ):
+            return Response(status_code=403)
+        request.scope["scheme"] = "https"
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         if "authorization" not in request.headers or COOKIE in request.cookies:
             if request.headers.get("x-forma") != "1" or request.headers.get(
@@ -198,13 +214,21 @@ def frontend(request: Request):
         raise HTTPException(503, "Build the web client first")
     html = client_file.read_text(encoding="utf-8")
     if request.url.path == "/":
-        html = html.replace("<html ", "<html data-live ", 1)
+        marker = "data-live data-invite" if os.getenv("FORMA_INVITE") else "data-live"
+        html = html.replace("<html ", f"<html {marker} ", 1)
     return HTMLResponse(html)
 
 
 @app.get("/health")
-def health():
+def health(request: Request):
+    with request.app.state.engine.connect() as db:
+        check_role(db)
     return {"status": "ok"}
+
+
+@app.get("/api/v1/export")
+def download(auth: Auth):
+    return export_closet(auth[0], auth[1])
 
 
 @app.get("/api/v1/me")

@@ -1,5 +1,6 @@
 """Same-origin local browser access, alongside the original bearer API."""
 
+import os
 import secrets
 import time
 from collections import deque
@@ -25,6 +26,7 @@ guard = Lock()
 
 class Credentials(BaseModel):
     username: str = Field(min_length=3, max_length=48)
+    invite: SecretStr | None = Field(default=None, max_length=256)
     password: SecretStr = Field(min_length=10, max_length=128)
     locale: Literal["he", "en"] = "he"
 
@@ -60,6 +62,10 @@ def budget():
 
 def establish(request, response, data, *, register):
     budget()
+    if register and (invite := os.getenv("FORMA_INVITE")):
+        supplied = data.invite.get_secret_value() if data.invite else ""
+        if not secrets.compare_digest(invite.encode(), supplied.encode()):
+            raise HTTPException(403, "Private registration")
     secret = data.password.get_secret_value()
     login = digest(data.username)
     token = secrets.token_urlsafe(32)
