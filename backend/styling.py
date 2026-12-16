@@ -65,7 +65,7 @@ def palette(pieces):
     return -2 if len(vivid) > 2 else 0
 
 
-def rank(items, context, ratings, history, today: date, preferred=(), learned=None):
+def rank(items, context, ratings, history, today: date, preferred=(), learned=None, *, limit=12):
     """Bound search to 48 promising partial looks per silhouette, respecting pins."""
     groups = defaultdict(list)
     for i in items:
@@ -157,8 +157,10 @@ def rank(items, context, ratings, history, today: date, preferred=(), learned=No
                 slots.append(c)
         candidates = [[]]
         for c in slots:
-            pool = [pins[c]] if c in pins else sorted(groups[c], key=piece_score, reverse=True)[:12]
+            pool = (
+                [pins[c]] if c in pins else sorted(groups[c], key=piece_score, reverse=True)[:limit]
+            )
             expanded = [parts + [p] for parts in candidates for p in pool]
             candidates = sorted(expanded, key=lambda ps: evaluate(ps)[0], reverse=True)[:48]
         results.extend(evaluate(parts) for parts in candidates)
-    return [look for _, look in sorted(results, key=lambda e: e[0], reverse=True)[:12]]
+    return [look for _, look in sorted(results, key=lambda e: e[0], reverse=True)[:limit]]

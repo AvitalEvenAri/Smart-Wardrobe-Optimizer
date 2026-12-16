@@ -140,3 +140,11 @@ plans = sa.Table(
         ["user_id", "look_id"], ["style_looks.user_id", "style_looks.id"], ondelete="CASCADE"
     ),
 )
+
+trips = sa.Table(
+    "travel_plans",
+    metadata,
+    sa.Column("user_id", sa.Uuid, sa.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column("revision", sa.Uuid, nullable=False),
+    sa.Column("payload", sa.JSON, nullable=False),
+)

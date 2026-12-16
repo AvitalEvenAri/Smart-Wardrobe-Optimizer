@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 
 import sqlalchemy as sa
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, Response, UploadFile
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -26,6 +27,7 @@ from backend.database import (
     plans,
     profiles,
     sessions,
+    trips,
     users,
     wears,
 )
@@ -36,6 +38,7 @@ from backend.media import MAX_FILE, normalize
 from backend.personal import Preferences, learn, local_today
 from backend.preflight import legacy_row
 from backend.styling import complete, identity, rank
+from backend.travel import Check, Trip, optimize
 from backend.vision import analyze
 from models import ClothingItem
 from storage import StorageError, decode_items
@@ -636,3 +639,65 @@ def recognize(auth: Auth, photo: UploadFile):
         .limit(1)
     )
     return {"duplicate": duplicate, "regions": analyze(content["image"])}
+
+
+@app.get("/api/v1/travel")
+def travel(auth: Auth):
+    db, uid, _ = auth
+    row = db.execute(sa.select(trips).where(trips.c.user_id == uid)).first()
+    return dict(**row.payload, revision=row.revision) if row else None
+
+
+@app.put("/api/v1/travel")
+def save_trip(data: Trip, auth: Auth):
+    db, uid, _ = auth
+    closet = db.execute(sa.select(items).where(items.c.user_id == uid).order_by(items.c.id)).all()
+    if not data.weights.keys() <= {i.id for i in closet}:
+        raise HTTPException(422, "Unknown item")
+    votes = db.execute(sa.select(looks).where(looks.c.user_id == uid)).all()
+    history = db.execute(
+        sa.select(wears.c.day, looks.c.pieces).join(looks).where(wears.c.user_id == uid)
+    ).all()
+    prefs = Preferences(**(profile(auth) or {}))
+    result = optimize(data, closet, prefs, votes, history)
+    payload = jsonable_encoder(dict(trip=data.model_dump(exclude={"revision"}), **result))
+    revision = uuid4()
+    if data.revision:
+        statement = trips.update().where(trips.c.user_id == uid, trips.c.revision == data.revision)
+    else:
+        statement = insert(trips).values(user_id=uid).on_conflict_do_nothing()
+    if not db.scalar(
+        statement.values(revision=revision, payload=payload).returning(trips.c.revision)
+    ):
+        raise HTTPException(409, "Reload trip")
+    return dict(**payload, revision=revision)
+
+
+@app.patch("/api/v1/travel")
+def check_item(data: Check, auth: Auth):
+    db, uid, _ = auth
+    key = sa.and_(trips.c.user_id == uid, trips.c.revision == data.revision)
+    row = db.execute(sa.select(trips).where(key).with_for_update()).first()
+    if not row:
+        raise HTTPException(409, "Reload trip")
+    item = str(data.item)
+    if item not in row.payload["packing"]:
+        raise HTTPException(422, "Not in packing list")
+    checked = set(row.payload["checked"])
+    if data.packed:
+        checked.add(item)
+    else:
+        checked.discard(item)
+    payload = dict(row.payload, checked=sorted(checked))
+    db.execute(trips.update().where(key).values(payload=payload))
+    return dict(**payload, revision=row.revision)
+
+
+@app.delete("/api/v1/travel/{revision}", status_code=204)
+def clear_trip(revision: UUID, auth: Auth):
+    db, uid, _ = auth
+    if not db.execute(
+        trips.delete().where(trips.c.user_id == uid, trips.c.revision == revision)
+    ).rowcount:
+        raise HTTPException(409, "Reload trip")
+    return Response(status_code=204)

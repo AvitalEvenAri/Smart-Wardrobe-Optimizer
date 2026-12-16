@@ -247,6 +247,7 @@ def test_live_closet(database, tmp_path):
                 "style_looks.json",
                 "style_profiles.json",
                 "outfit_plans.json",
+                "travel_plans.json",
                 "wear_events.json",
                 "clothing_items.json",
             }
@@ -507,3 +508,41 @@ async def test_private_preferences_and_plans(database):
         assert worn["signals"][0] == [["blue", 1]]
         await client.put(profile, headers=auth(a), json=dict(**prefs, learn=False))
         assert (await snapshot())["signals"] == [[], []]
+
+
+@pytest.mark.anyio
+async def test_trip_isolation_and_revision(database):
+    with database.begin() as db:
+        _, a = issue(db)
+        _, b = issue(db)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1/"
+        ) as client,
+    ):
+        key = (
+            await client.post("items", headers=auth(a), json=dict(name="Dress", category="Dress"))
+        ).json()["id"]
+        trip = dict(
+            start="2030-04-01",
+            days=[dict(city="A"), dict(city="B")],
+            limit=3,
+            grams=1200,
+            laundry=1,
+            weights={key: 420},
+        )
+        assert (await client.put("travel", headers=auth(b), json=trip)).status_code == 422
+        saved = (await client.put("travel", headers=auth(a), json=trip)).json()
+        assert saved["covered"] == 2 and saved["grams"] == 420
+        assert (await client.get("travel", headers=auth(b))).json() is None
+        assert (await client.put("travel", headers=auth(a), json=trip)).status_code == 409
+        version = saved["revision"]
+        path = "travel/" + version
+        check = dict(item=key, packed=True, revision=version)
+        assert (await client.patch("travel", headers=auth(b), json=check)).status_code == 409
+        assert (await client.delete(path, headers=auth(b))).status_code == 409
+        assert (await client.patch("travel", headers=auth(a), json=check)).status_code == 200
+        assert (await client.get("travel", headers=auth(a))).json()["checked"] == [key]
+        assert (await client.delete(path, headers=auth(a))).status_code == 204
+        assert (await client.get("travel", headers=auth(a))).json() is None
