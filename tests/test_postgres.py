@@ -588,3 +588,32 @@ async def test_private_inspiration(database):
         assert (await client.delete(url, headers=auth(a))).status_code == 204
         assert (await client.get(path, headers=auth(a))).json() == []
         assert await signals(a) == [[], []]
+
+
+@pytest.mark.anyio
+async def test_private_advisor(database):
+    with database.begin() as db:
+        _, a = issue(db)
+        _, b = issue(db)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1/"
+        ) as client,
+    ):
+
+        async def post(path, token, **payload):
+            return (await client.post(path, headers=auth(token), json=payload)).json()
+
+        dress = dict(name="Silk Dress", color="red", category="Dress")
+        key = (await post("items", a, **dress))["id"]
+        request = dict(context={}, message="my red dress for dinner tomorrow")
+        assert (await post("style/chat", a, **request))["options"][0]["pieces"] == [key]
+        assert (await post("style/chat", b, **request)) == {"issue": "missing"}
+        assert not (await post("style/chat", b, message="work", context=dict(locked=[key])))[
+            "options"
+        ]
+        assert (await post("style/purchase", a, **dress))["similar"] == [key]
+        assert not (await post("style/purchase", b, **dress))["similar"]
+        assert len((await client.get("items", headers=auth(a))).json()) == 1
+        assert not (await post("style/recommend", a))["looks"]

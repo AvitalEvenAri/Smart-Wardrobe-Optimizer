@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from sqlalchemy.dialects.postgresql import insert
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from backend.advisor import interpret, purchase
 from backend.auth import digest
 from backend.cloud import preview_host
 from backend.database import (
@@ -761,3 +762,32 @@ def forget(key: UUID, auth: Auth):
     ).rowcount:
         raise HTTPException(404, "Not found")
     return Response(status_code=204)
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=320)
+    context: StyleContext
+
+
+def advisor_closet(auth: Auth):
+    db, uid, _ = auth
+    return db.execute(
+        sa.select(items).where(items.c.user_id == uid).order_by(items.c.favorite.desc(), items.c.id)
+    ).all()
+
+
+@app.post("/api/v1/style/chat")
+def chat(data: ChatRequest, auth: Auth):
+    reply = interpret(
+        data.message, data.context, advisor_closet(auth), local_today(data.context.offset)
+    )
+    if "issue" not in reply:
+        reply["options"] = recommendations(reply["context"], auth)["recommendations"]
+    return reply
+
+
+@app.post("/api/v1/style/purchase")
+def evaluate_purchase(data: ItemInput, auth: Auth):
+    if not data.color:
+        raise HTTPException(422, "Color required")
+    return purchase(data, advisor_closet(auth))
