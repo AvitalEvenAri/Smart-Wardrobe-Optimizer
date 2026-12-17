@@ -45,7 +45,7 @@ def check_role(db):
             AND row_security_active('clothing_items') AND row_security_active('sessions')
             AND row_security_active('accounts') AND row_security_active('item_photos')
             AND row_security_active('style_looks') AND row_security_active('wear_events')
-            AND row_security_active('style_profiles') AND row_security_active('outfit_plans') AND row_security_active('travel_plans')""")
+            AND row_security_active('style_profiles') AND row_security_active('outfit_plans') AND row_security_active('travel_plans') AND row_security_active('inspirations')""")
     ):
         raise HTTPException(503, "Database role misconfigured")
 

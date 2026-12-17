@@ -248,6 +248,7 @@ def test_live_closet(database, tmp_path):
                 "style_profiles.json",
                 "outfit_plans.json",
                 "travel_plans.json",
+                "inspirations.json",
                 "wear_events.json",
                 "clothing_items.json",
             }
@@ -546,3 +547,44 @@ async def test_trip_isolation_and_revision(database):
         assert (await client.get("travel", headers=auth(a))).json()["checked"] == [key]
         assert (await client.delete(path, headers=auth(a))).status_code == 204
         assert (await client.get("travel", headers=auth(a))).json() is None
+
+
+@pytest.mark.anyio
+async def test_private_inspiration(database):
+    with database.begin() as db:
+        _, a = issue(db)
+        _, b = issue(db)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1/"
+        ) as client,
+    ):
+        ref = dict(pieces=[dict(category="Dress", color="navy")])
+        path = "inspiration"
+        await client.post(
+            "items", headers=auth(a), json=dict(name="Dress", category="Dress", color="כחול כהה")
+        )
+        for token, expected in [(a, 1), (b, 0)]:
+            result = await client.post(path + "/search", headers=auth(token), json=ref)
+            assert len(result.json()[0]["options"]) == expected
+        assert (await client.get(path, headers=auth(a))).json() == []
+        response = await client.post(
+            path, headers=auth(a), json=dict(title="Navy", influence=True, **ref)
+        )
+        assert response.status_code == 201
+
+        async def signals(token):
+            return (await client.post("style/recommend", headers=auth(token), json={})).json()[
+                "signals"
+            ]
+
+        assert await signals(a) == [[["navy", 1]], []]
+        assert await signals(b) == [[], []]
+        url = path + "/" + response.json()["id"]
+        assert (await client.get(path, headers=auth(b))).json() == []
+        assert (await client.delete(url, headers=auth(b))).status_code == 404
+        assert (await client.get(path, headers=auth(a))).json() == [response.json()]
+        assert (await client.delete(url, headers=auth(a))).status_code == 204
+        assert (await client.get(path, headers=auth(a))).json() == []
+        assert await signals(a) == [[], []]

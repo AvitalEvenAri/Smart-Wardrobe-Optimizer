@@ -42,7 +42,9 @@ ALIASES = dict(
         strict=True,
     )
 )
-ALIASES.update({"כחול כהה": "navy", "gray": "grey", "תכלת": "blue"})
+ALIASES.update(
+    {"כחול כהה": "navy", "gray": "grey", "תכלת": "blue", "כתום": "orange", "טורקיז": "teal"}
+)
 
 
 def tone(item):
@@ -50,7 +52,7 @@ def tone(item):
     return ALIASES.get(value, value)
 
 
-def learn(items, votes):
+def learn(items, votes, inspirations=()):
     by_id = {i.id: i for i in items}
     colors, tags = Counter(), Counter()
     for vote in votes:
@@ -61,4 +63,11 @@ def learn(items, votes):
         if vote.rating > 0 or vote.reason == "style":
             for tag in {i.style_tag.strip().casefold() for i in parts if i.style_tag.strip()}:
                 tags[tag] += vote.rating
+    for ref in inspirations:
+        if not ref.get("influence"):
+            continue
+        for value in {piece["color"].casefold() for piece in ref["pieces"] if piece["color"]}:
+            colors[ALIASES.get(value, value)] += 1
+        if ref["style_tag"]:
+            tags[ref["style_tag"].casefold()] += 1
     return colors, tags

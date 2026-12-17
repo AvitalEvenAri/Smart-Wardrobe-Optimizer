@@ -21,6 +21,7 @@ from backend.auth import digest
 from backend.cloud import preview_host
 from backend.database import (
     engine_for,
+    inspirations,
     items,
     looks,
     photos,
@@ -34,12 +35,13 @@ from backend.database import (
 from backend.export import export_closet
 from backend.forecast import forecast
 from backend.identity import COOKIE, check_role, router
+from backend.inspiration import Bookmark, Reference, search
 from backend.media import MAX_FILE, normalize
 from backend.personal import Preferences, learn, local_today
 from backend.preflight import legacy_row
 from backend.styling import complete, identity, rank
 from backend.travel import Check, Trip, optimize
-from backend.vision import analyze
+from backend.vision import analyze, thumbnail_outline
 from models import ClothingItem
 from storage import StorageError, decode_items
 from weather_service import WeatherService
@@ -509,6 +511,15 @@ def weather(data: WeatherCity, auth: Auth):
     return {"score": service.get_weather_score(data.city)}
 
 
+def influences(db, uid):
+    return db.scalars(
+        sa.select(inspirations.c.payload).where(
+            inspirations.c.user_id == uid,
+            inspirations.c.payload["influence"].as_boolean().is_(True),
+        )
+    )
+
+
 @app.post("/api/v1/style/recommend")
 def recommendations(data: StyleContext, auth: Auth):
     db, uid, _ = auth
@@ -523,7 +534,7 @@ def recommendations(data: StyleContext, auth: Auth):
         .order_by(wears.c.day.desc(), wears.c.look_id)
     ).all()
     prefs = Preferences(**(profile(auth) or {}))
-    learned = learn(closet, votes) if prefs.learn else None
+    learned = learn(closet, votes, influences(db, uid)) if prefs.learn else None
     scheduled = (
         db.execute(
             sa.select(plans.c.day, plans.c.occasion, plans.c.event, looks.c.pieces)
@@ -659,7 +670,9 @@ def save_trip(data: Trip, auth: Auth):
         sa.select(wears.c.day, looks.c.pieces).join(looks).where(wears.c.user_id == uid)
     ).all()
     prefs = Preferences(**(profile(auth) or {}))
-    result = optimize(data, closet, prefs, votes, history)
+    result = optimize(
+        data, closet, prefs, votes, history, influences(db, uid) if prefs.learn else ()
+    )
     payload = jsonable_encoder(dict(trip=data.model_dump(exclude={"revision"}), **result))
     revision = uuid4()
     if data.revision:
@@ -700,4 +713,51 @@ def clear_trip(revision: UUID, auth: Auth):
         trips.delete().where(trips.c.user_id == uid, trips.c.revision == revision)
     ).rowcount:
         raise HTTPException(409, "Reload trip")
+    return Response(status_code=204)
+
+
+@app.post("/api/v1/inspiration/search")
+def similar(data: Reference, auth: Auth):
+    db, uid, _ = auth
+    closet = db.execute(
+        sa.select(items).where(items.c.user_id == uid).order_by(items.c.favorite.desc(), items.c.id)
+    ).all()
+
+    def load_shapes(ids):
+        rows = db.execute(
+            sa.select(photos.c.item_id, photos.c.thumbnail).where(
+                photos.c.user_id == uid, photos.c.item_id.in_(ids)
+            )
+        )
+        return {key: thumbnail_outline(image) for key, image in rows}
+
+    return search(data, closet, load_shapes)
+
+
+@app.get("/api/v1/inspiration")
+def collection(auth: Auth):
+    db, uid, _ = auth
+    rows = db.execute(
+        sa.select(inspirations)
+        .where(inspirations.c.user_id == uid)
+        .order_by(inspirations.c.created_at.desc())
+    )
+    return [dict(id=row.id, **row.payload) for row in rows]
+
+
+@app.post("/api/v1/inspiration", status_code=201)
+def bookmark(data: Bookmark, auth: Auth):
+    db, uid, _ = auth
+    key = uuid4()
+    db.execute(inspirations.insert().values(user_id=uid, id=key, payload=data.model_dump()))
+    return dict(id=key, **data.model_dump())
+
+
+@app.delete("/api/v1/inspiration/{key}", status_code=204)
+def forget(key: UUID, auth: Auth):
+    db, uid, _ = auth
+    if not db.execute(
+        inspirations.delete().where(inspirations.c.user_id == uid, inspirations.c.id == key)
+    ).rowcount:
+        raise HTTPException(404, "Not found")
     return Response(status_code=204)

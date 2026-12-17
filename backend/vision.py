@@ -109,19 +109,13 @@ def analyze(image):
     photo.thumbnail((1024, 1024))
     small = photo.copy()
     small.thumbnail((256, 256))
-    pixels = np.asarray(small, dtype="float32")
-    rgb = pixels[:, :, :3]
-    edges = np.concatenate((pixels[0], pixels[-1], pixels[:, 0], pixels[:, -1]))
-    opaque = pixels[:, :, 3] > 100
-    if np.median(edges[:, 3]) > 100:
-        background = np.median(edges[:, :3], axis=0)
-        if np.percentile(abs(edges[:, :3] - background).max(axis=1), 85) > 32:
-            return []
-        opaque &= abs(rgb - background).max(axis=2) > 34
-    mask = Image.fromarray(opaque.astype("uint8") * 255).filter(ImageFilter.MedianFilter(3))
+    mask = foreground(small)
+    if mask is None:
+        return []
+    rgb = np.asarray(small, dtype="float32")[:, :, :3]
     results = []
     for coords in sorted(components(np.asarray(mask)), key=lambda c: min(c[1]))[:5]:
-        region = np.zeros(opaque.shape, dtype="uint8")
+        region = np.zeros((mask.height, mask.width), dtype="uint8")
         region[coords] = 255
         shape = Image.fromarray(region)
         if len(coords[0]) > 0.88 * region.size:
@@ -137,9 +131,43 @@ def analyze(image):
         results.append(
             dict(
                 **classify(shape),
+                outline=outline(shape),
                 striped=stripes(rgb, shape),
                 colors=colors,
                 photo=b64encode(out.getvalue()).decode(),
             )
         )
     return results
+
+
+def foreground(small):
+    pixels = np.asarray(small, dtype="float32")
+    rgb = pixels[:, :, :3]
+    edges = np.concatenate((pixels[0], pixels[-1], pixels[:, 0], pixels[:, -1]))
+    opaque = pixels[:, :, 3] > 100
+    if np.median(edges[:, 3]) > 100:
+        background = np.median(edges[:, :3], axis=0)
+        if np.percentile(abs(edges[:, :3] - background).max(axis=1), 85) > 32:
+            return None
+        opaque &= abs(rgb - background).max(axis=2) > 34
+    mask = Image.fromarray(opaque.astype("uint8") * 255).filter(ImageFilter.MedianFilter(3))
+    return mask
+
+
+def outline(mask):
+    """Coarse silhouette occupancy only, no RGB or source pixels."""
+    if mask is None or not mask.getbbox():
+        return None
+    crop = mask.crop(mask.getbbox())
+    if min(crop.size) < 8 or crop.histogram()[255] > 0.94 * crop.width * crop.height:
+        return None
+    crop.thumbnail((8, 8), Image.Resampling.BOX)
+    grid = Image.new("L", (8, 8))
+    grid.paste(crop, ((8 - crop.width) // 2, (8 - crop.height) // 2))
+    return "".join("1" if v >= 128 else "0" for v in grid.tobytes())
+
+
+def thumbnail_outline(image):
+    photo = Image.open(BytesIO(image)).convert("RGBA")
+    photo.thumbnail((128, 128))
+    return outline(foreground(photo))

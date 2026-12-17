@@ -148,3 +148,14 @@ trips = sa.Table(
     sa.Column("revision", sa.Uuid, nullable=False),
     sa.Column("payload", sa.JSON, nullable=False),
 )
+
+inspirations = sa.Table(
+    "inspirations",
+    metadata,
+    sa.Column("user_id", sa.Uuid, sa.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column("id", sa.Uuid, primary_key=True),
+    sa.Column(
+        "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
+    sa.Column("payload", sa.JSON, nullable=False),
+)

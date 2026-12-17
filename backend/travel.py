@@ -56,10 +56,10 @@ class Check(BaseModel):
     revision: UUID
 
 
-def optimize(trip, items, prefs, votes, history):
+def optimize(trip, items, prefs, votes, history, inspirations=()):
     inventory = {i.id: i for i in items if i.status == "available" and i.category in GRAMS}
     weights = {k: trip.weights.get(k, GRAMS[i.category]) for k, i in inventory.items()}
-    learned = learn(items, votes) if prefs.learn else None
+    learned = learn(items, votes, inspirations) if prefs.learn else None
     ratings = {v.id: v for v in votes}
     # One clean base per day. Separate the suitcase from items worn since laundry.
     states = {(frozenset(), frozenset()): (0, 0, 0, [])}

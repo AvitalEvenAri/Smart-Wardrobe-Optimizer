@@ -12,3 +12,4 @@ GRANT SELECT, INSERT, UPDATE ON style_looks TO wardrobe_app;
 GRANT SELECT, INSERT, DELETE ON wear_events TO wardrobe_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON style_profiles, outfit_plans TO wardrobe_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON travel_plans TO wardrobe_app;
+GRANT SELECT, INSERT, DELETE ON inspirations TO wardrobe_app;
