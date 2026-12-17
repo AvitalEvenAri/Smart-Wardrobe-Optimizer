@@ -1,0 +1,326 @@
+.personalNav,
+.tones,
+.key,
+.learn,
+.minis,
+.period,
+.breakdown {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.personalNav {
+  flex-wrap: wrap;
+  margin-block: 16px;
+}
+.personalNav button,
+.profilePrompt {
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: 30px;
+  padding: 10px 18px;
+  min-height: 44px;
+  background: var(--panel);
+  border: 1px solid var(--hair);
+}
+.personalNav button:hover,
+.profilePrompt:hover,
+.shortcuts button:first-child {
+  color: var(--accent);
+  background: var(--selected);
+}
+.profilePrompt {
+  margin-bottom: 18px;
+}
+.dna,
+.insights,
+.planner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.insights {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+}
+:is(.dna, .insights, .planner) > section {
+  padding: clamp(16px, 3vw, 32px);
+  border-radius: 26px;
+  background: var(--panel);
+  border: 1px solid var(--hair);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+:is(.dna, .insights, .planner) h2 {
+  font-size: clamp(22px, 2vw, 30px);
+  line-height: 1.2;
+  margin: 6px 0 15px;
+}
+:is(.dna, .insights, .planner) p {
+  color: var(--muted);
+  margin: 12px 0;
+}
+.dna .signature {
+  background: linear-gradient(150deg, var(--selected), var(--panel));
+  padding-block: 38px;
+}
+.signature > small {
+  letter-spacing: 3px;
+}
+.moodGrid,
+.defaults,
+.revive {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 18px auto;
+}
+.moodGrid button {
+  border-radius: 22px !important;
+  overflow: hidden;
+  display: block;
+  outline-offset: 3px;
+}
+.moodGrid button[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+}
+.moodGrid button > span:last-child {
+  display: block;
+  padding: 10px 2px;
+  font-weight: 600;
+}
+.tones {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tones button {
+  width: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.tones button > span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 35px;
+  height: 35px;
+  box-shadow: inset 0 0 0 1px #0002;
+}
+.tones svg {
+  background: #fff;
+  color: #362738;
+  border-radius: 50%;
+  padding: 2px;
+  width: 20px;
+  height: 20px;
+}
+.tones button:disabled {
+  opacity: 0.35;
+}
+.ribbons {
+  display: flex;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.ribbons span {
+  flex: 1;
+  min-height: 110px;
+}
+.defaults {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.learn {
+  margin: 20px 0;
+}
+.studio .learn input {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+}
+.period {
+  justify-content: space-between;
+}
+.period h2 {
+  margin: 0;
+  text-align: center;
+}
+.period button:last-of-type {
+  order: 2;
+}
+.period button {
+  width: 44px;
+  flex-shrink: 0;
+}
+.dates {
+  margin-block: 24px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+}
+.dates button {
+  display: grid;
+  place-content: center;
+  min-height: clamp(44px, 5vw, 72px);
+  font-weight: 600;
+  position: relative;
+}
+.dates button[aria-pressed="true"] {
+  color: var(--on-action);
+  background: var(--action);
+  border-radius: 16px;
+}
+.dates button[aria-current="date"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  border-radius: 16px;
+}
+.dates button span {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  position: absolute;
+  bottom: 5px;
+  inset-inline: 0;
+}
+.planner i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ec7797;
+}
+.planner i.actual {
+  background: #52a496;
+}
+.planner article {
+  border-top: 1px solid var(--hair);
+  padding: 18px 0;
+}
+.minis {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.minis > span,
+.revive button > span {
+  display: grid;
+  place-items: center;
+  background: var(--neutral);
+  border-radius: 16px;
+  width: 72px;
+  height: 88px;
+  padding: 6px;
+}
+.minis img,
+.revive img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-height: 0;
+}
+.insights progress {
+  width: 100%;
+  height: 12px;
+  margin-bottom: 14px;
+}
+.insights h2 {
+  margin-top: 24px;
+}
+.breakdown {
+  justify-content: space-between;
+  border-top: 1px solid var(--hair);
+  padding-block: 10px;
+}
+.revive {
+  max-height: 560px;
+  overflow: auto;
+}
+.revive button {
+  min-width: 0;
+  display: block;
+  color: var(--accent);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.revive button > span {
+  width: 100%;
+  height: 145px;
+  margin-bottom: 10px;
+}
+.revive strong {
+  display: block;
+  color: var(--text);
+  font-size: 16px;
+}
+.studio .ensemble {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  transition: transform 0.12s ease;
+}
+.ensemble img {
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+.swipeLabel {
+  text-align: center;
+  padding-bottom: 6px;
+}
+.studio [role="status"] {
+  overflow-wrap: anywhere;
+}
+.studio .controls input {
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  .dna,
+  .planner,
+  .insights {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .personalNav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .shortcuts button:first-child {
+    grid-column: 1/-1;
+  }
+  .personalNav button {
+    padding: 8px 4px;
+    font-size: 15px;
+  }
+  .tones {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .tones button {
+    width: 100%;
+  }
+  .tones button > span {
+    width: min(34px, 100%);
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .moodGrid {
+    gap: 8px;
+    font-size: 13px;
+  }
+  .dates {
+    gap: 1px;
+  }
+  .key {
+    font-size: 14px;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .revive {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio .ensemble {
+    transition: none;
+  }
+}

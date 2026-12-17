@@ -1,44 +1,53 @@
+import logging
+import math
+
 import requests
 
+
+class _HideWeatherQuery(logging.Filter):
+    def filter(self, record):
+        # urllib3 may log the full query even when the caller handles the error.
+        return "appid=" not in record.getMessage().lower()
+
+
+logging.getLogger("urllib3.connectionpool").addFilter(_HideWeatherQuery())
+
+
 class WeatherService:
-    """
-    Connects to the weather API to get temperature information.
-    """
+    base_url = "https://api.openweathermap.org/data/2.5/forecast"
+
     def __init__(self, api_key):
-        self.api_key = api_key
-        self.base_url = "http://api.openweathermap.org/data/2.5/forecast"
+        self.api_key = (api_key or "").strip()
 
     def get_forecast_scores(self, city_name, days=3):
-        """Gets weather for a few days and converts it to a 1-5 score."""
-        params = {'q': city_name, 'appid': self.api_key, 'units': 'metric'}
+        """Return one sample per 24 hours, or None for any incomplete forecast."""
+        if not self.api_key or not city_name.strip() or type(days) is not int or not 1 <= days <= 5:
+            return None
+        params = {"q": city_name.strip(), "appid": self.api_key, "units": "metric"}
         try:
-            response = requests.get(self.base_url, params=params)
-            response.raise_for_status()
-            data = response.json()
-
-            daily_scores = []
-            # The API gives weather every 3 hours (8 times a day)
-            for i in range(0, days * 8, 8):
-                if i < len(data['list']):
-                    temp = data['list'][i]['main']['temp']
-                    daily_scores.append(self._convert_to_score(temp))
-            return daily_scores
-        except Exception as e:
-            print(f"Error fetching forecast: {e}")
+            response = requests.get(
+                self.base_url, params=params, timeout=(3.05, 10), allow_redirects=False
+            )
+            if response.status_code != 200:
+                return None
+            points = response.json()["list"]
+            if not isinstance(points, list) or len(points) < (days - 1) * 8 + 1:
+                return None
+            scores = []
+            for point in points[: days * 8 : 8]:
+                temp = point["main"]["temp"]
+                if type(temp) not in (float, int) or not math.isfinite(temp):
+                    return None
+                scores.append(self._convert_to_score(temp))
+            return scores
+        except (requests.RequestException, ValueError, TypeError, KeyError, OverflowError):
+            # HTTP exceptions and their URLs may contain appid. Never forward them.
             return None
 
     def get_weather_score(self, city_name):
-        """Gets the weather score for just today."""
         scores = self.get_forecast_scores(city_name, days=1)
         return scores[0] if scores else None
 
-    def _convert_to_score(self, temp):
-        """
-        Changes real temperature numbers into a simple 1 to 5 scale.
-        1 is very cold, 5 is very hot.
-        """
-        if temp < 10: return 1
-        elif temp < 18: return 2
-        elif temp < 25: return 3
-        elif temp < 30: return 4
-        else: return 5
+    @staticmethod
+    def _convert_to_score(temp):
+        return 1 + sum(temp >= threshold for threshold in (10, 18, 25, 30))
