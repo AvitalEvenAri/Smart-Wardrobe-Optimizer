@@ -124,7 +124,7 @@
   .voyage .duo input {
     padding-inline: 4px;
   }
-  .personalNav:not(.shortcuts) button:last-child {
+  .personalNav:not(.shortcuts) button:last-child:nth-child(odd) {
     grid-column: 1/-1;
   }
 }

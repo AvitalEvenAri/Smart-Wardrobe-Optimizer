@@ -154,8 +154,8 @@ export function DNA({
             onChange={(e) => set({ ...p, learn: e.target.checked })}
           />
           {t(
-            "ללמוד מהדירוגים שלי גם ללוקים חדשים",
-            "Learn from my ratings across looks",
+            "ללמוד מדירוגים ומהשראות שסימנתי",
+            "Learn from ratings and selected inspirations",
           )}
         </label>
         <button className="primary" onClick={() => save(p)}>
@@ -173,7 +173,7 @@ export function DNA({
           ))}
         </div>
         <p>{p.colors.map(label).join(" · ")}</p>
-        <h3>{t("מהדירוגים שלך", "From your ratings")}</h3>
+        <h3>{t("מהבחירות שלך", "From your choices")}</h3>
         {!p.learn
           ? t("למידה בין לוקים כבויה", "Learning across looks is off")
           : signals.flat().length

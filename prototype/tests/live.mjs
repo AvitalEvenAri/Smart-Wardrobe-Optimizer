@@ -286,6 +286,59 @@ try {
   p.once("dialog", (dialog) => dialog.accept());
   await click("Delete trip");
   await expect(p.getByLabel("First city")).toHaveValue("");
+  await click("Inspiration");
+  await p.locator(".choosePhoto input").setInputFiles(dir + "/pair.webp");
+  await click("Detect pieces");
+  await expect(p.locator(".target")).toHaveCount(2);
+  const slots = p.locator(".target select");
+  await slots.nth(0).selectOption("Top");
+  await slots.nth(1).selectOption("Bottom");
+  await p
+    .locator(".target")
+    .first()
+    .getByRole("button", { name: "Pick color" })
+    .click();
+  await p.locator(".reference img").click({ position: { x: 100, y: 95 } });
+  await p
+    .locator(".target")
+    .first()
+    .getByLabel("Color", { exact: true })
+    .fill("navy");
+  await click("Add manually");
+  await slots.last().selectOption("Bag");
+  await click("Confirm and match");
+  await expect(p.locator(".comparison")).toHaveCount(3);
+  await expect(p.locator(".comparison").last()).toContainText(
+    "No piece in this category",
+  );
+  await expect(p.locator(".comparison a").last()).toHaveAttribute(
+    "href",
+    /google.com.*Bags/,
+  );
+  await p.getByLabel("Inspiration name").fill("Paris weekend");
+  await p.getByLabel("Learn from these colors and style").check();
+  await click("Save to collection");
+  await expect(p.locator(".bookmark")).toHaveCount(1);
+  await click("עברית");
+  await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  if (shots)
+    await p.screenshot({ path: shots + "/Inspiration.png", fullPage: true });
+  await p.setViewportSize({ width: 390, height: 844 });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  if (shots) await p.screenshot({ path: shots + "/Match.png", fullPage: true });
+  await click("English");
+  await click("Complete in studio");
+  await expect(p.locator('.fabric button[aria-pressed="true"]')).toHaveCount(2);
+  await p.reload();
+  await click("Inspiration");
+  await p.locator(".bookmark button").first().click();
+  await expect(p.locator(".target")).toHaveCount(3);
+  await expect(p.locator(".reference img")).toHaveCount(0);
+  p.once("dialog", (dialog) => dialog.accept());
+  await click("Delete inspiration Paris weekend");
+  await expect(p.locator(".bookmark")).toHaveCount(0);
   await click("Back to closet");
   for (const row of await (await p.request.get(url + "/api/v1/items")).json())
     expect(

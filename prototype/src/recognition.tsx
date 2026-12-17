@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { api, groups, type Fields, type Item } from "./closet";
-type Region = {
+export type Region = {
   category?: Fields["category"];
   kind?: string;
   score?: number;
   colors: string[];
   striped: boolean;
+  outline?: string | null;
   photo: string;
 };
 type Result = { duplicate: string | null; regions: Region[] };
-const translations: Record<string, string> = {
+export const translations: Record<string, string> = {
   "T-shirt": "טי שירט",
   Trousers: "מכנסיים",
   Pullover: "סוודר",

@@ -1,3 +1,4 @@
+import { Inspiration } from "./inspiration";
 import { Travel } from "./travel";
 import { useEffect, useState, useRef } from "react";
 import { Lock, LockOpen, Shuffle, Heart, Check } from "lucide-react";
@@ -34,7 +35,7 @@ const weather: Options = {
 };
 const reasons: Options = {
   palette: ["צבע שבחרת", "Your palette"],
-  learned: ["בהשראת הדירוגים שלך", "Inspired by your ratings"],
+  learned: ["בהשראת הבחירות שלך", "Based on your feedback"],
   style: ["סגנון משותף", "Matching style tags"],
   colors: ["צבעים שמשתלבים", "Coordinated palette"],
   favorite: ["כולל פריט מועדף", "Includes a favorite"],
@@ -158,6 +159,7 @@ export function Stylist({
   );
   const labels: Record<string, string> = {
     looks: t("סטיילינג אישי", "Style studio"),
+    inspiration: t("השראה", "Inspiration"),
     travel: t("תכנון נסיעה", "Travel planner"),
     calendar: t("יומן ותכנון", "Calendar"),
     dna: t("הסגנון שלי", "Style DNA"),
@@ -270,7 +272,18 @@ export function Stylist({
       </div>
       <h1>{labels[view]}</h1>
       {note && <p role="status">{note}</p>}
-      {data && view === "travel" ? (
+      {data && view === "inspiration" ? (
+        <Inspiration
+          {...{ lang, items, run }}
+          learn={prefs?.learn ?? true}
+          refresh={() => load(ctx, look)}
+          build={(locked) => {
+            change({ locked });
+            show("looks");
+            window.scrollTo(0, 0);
+          }}
+        />
+      ) : data && view === "travel" ? (
         <Travel
           {...{ lang, items, today, run, weather }}
           plans={data.plans}

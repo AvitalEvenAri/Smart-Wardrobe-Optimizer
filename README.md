@@ -1,5 +1,7 @@
 # Smart Wardrobe Optimizer
 
+[שלב 6 · השראה וחיפוש בארון](docs/phase-6.md)
+
 [שלב 5 · תכנון נסיעה ואריזה](docs/phase-5.md)
 
 [שלב 4 · הסגנון שלי, תחזית, יומן ותובנות](docs/phase-4.md)
