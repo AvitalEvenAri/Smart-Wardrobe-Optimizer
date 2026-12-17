@@ -339,6 +339,62 @@ try {
   p.once("dialog", (dialog) => dialog.accept());
   await click("Delete inspiration Paris weekend");
   await expect(p.locator(".bookmark")).toHaveCount(0);
+  await click("Stylist chat");
+  await p
+    .getByLabel("Styling request")
+    .fill("יש לי מחר דייט בערב עם חצאית סאטן");
+  await click("Send");
+  await expect(p.locator(".suggestion")).toContainText("חצאית סאטן");
+  await click("Another look");
+  await expect(p.locator(".suggestion")).toHaveCount(2);
+  await click("New chat");
+  await p.getByLabel("Styling request").fill("מחר לעבודה עם חולצת פולו");
+  await click("Send");
+  await expect(p.locator(".suggestion")).toContainText("חולצת פולו");
+  await click("עברית");
+  await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  if (shots) await p.screenshot({ path: shots + "/Chat.png", fullPage: true });
+  await p.setViewportSize({ width: 1280, height: 900 });
+  if (shots)
+    await p.screenshot({ path: shots + "/ChatDesktop.png", fullPage: true });
+  await click("English");
+  await click("Open in studio");
+  await expect(p.locator('.fabric button[aria-pressed="true"]')).toHaveCount(1);
+  await expect(p.getByRole("combobox", { name: "Occasion" })).toHaveValue(
+    "work",
+  );
+  await click("Before you buy");
+  await p.locator(".photoPick input").setInputFiles(dir + "/top.webp");
+  await click("Identify & cut out");
+  await click("Details only");
+  await p.getByLabel("Item name").fill("חולצה חדשה");
+  await p.getByLabel("Category").selectOption("Top");
+  await p.getByLabel("Color", { exact: true }).fill("כחול כהה");
+  await p
+    .getByRole("combobox", { name: "Weather", exact: true })
+    .selectOption("3");
+  await p.getByLabel("Formality").selectOption("2");
+  await p.getByLabel("Price").fill("199");
+  await p.getByLabel("Budget").fill("150");
+  await click("Check compatibility");
+  await expect(p.locator(".receipt")).toContainText("Over your budget");
+  await expect(p.locator(".receipt")).toContainText("50–100%");
+  await expect(p.locator(".owned").first()).toContainText("חולצת פולו");
+  await p.getByLabel("Budget").fill("220");
+  await expect(p.locator(".receipt")).toContainText("Check your closet first");
+  await click("עברית");
+  await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  if (shots) await p.screenshot({ path: shots + "/Shop.png", fullPage: true });
+  await p.setViewportSize({ width: 390, height: 844 });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await click("English");
+  await click("Style instead");
+  await expect(p.locator('.fabric button[aria-pressed="true"]')).toHaveCount(1);
   await click("Back to closet");
   for (const row of await (await p.request.get(url + "/api/v1/items")).json())
     expect(

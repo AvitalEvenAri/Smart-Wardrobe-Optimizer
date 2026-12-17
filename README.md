@@ -1,5 +1,7 @@
 # Smart Wardrobe Optimizer
 
+[שלב 7A · שיחה עם הסטייליסטית ובדיקה לפני רכישה](docs/phase-7a.md)
+
 [שלב 6 · השראה וחיפוש בארון](docs/phase-6.md)
 
 [שלב 5 · תכנון נסיעה ואריזה](docs/phase-5.md)

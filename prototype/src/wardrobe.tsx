@@ -457,6 +457,8 @@ export function WardrobeApp() {
             <div className="personalNav shortcuts">
               {[
                 ["dna", t("היכרות · הסגנון שלי", "Meet your Style DNA")],
+                ["chat", t("שיחה עם הסטייליסטית", "Stylist chat")],
+                ["shop", t("לפני שקונים", "Before you buy")],
                 ["inspiration", t("השראה", "Inspiration")],
                 ["travel", t("תכנון נסיעה", "Travel planner")],
                 ["calendar", t("יומן ותכנון", "Calendar")],

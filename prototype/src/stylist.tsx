@@ -1,3 +1,4 @@
+import { Chat, Shopping } from "./advisor";
 import { Inspiration } from "./inspiration";
 import { Travel } from "./travel";
 import { useEffect, useState, useRef } from "react";
@@ -159,6 +160,8 @@ export function Stylist({
   );
   const labels: Record<string, string> = {
     looks: t("סטיילינג אישי", "Style studio"),
+    chat: t("שיחה עם הסטייליסטית", "Stylist chat"),
+    shop: t("לפני שקונים", "Before you buy"),
     inspiration: t("השראה", "Inspiration"),
     travel: t("תכנון נסיעה", "Travel planner"),
     calendar: t("יומן ותכנון", "Calendar"),
@@ -272,7 +275,31 @@ export function Stylist({
       </div>
       <h1>{labels[view]}</h1>
       {note && <p role="status">{note}</p>}
-      {data && view === "inspiration" ? (
+      {data && view === "chat" ? (
+        <Chat
+          {...{ items, lang, run, weather, reasons }}
+          initial={ctx}
+          open={(next, choice) => {
+            void run(async () => {
+              await load(next, choice);
+              date(next.target);
+              source(null);
+              title("");
+              show("looks");
+              window.scrollTo(0, 0);
+            });
+          }}
+        />
+      ) : data && view === "shop" ? (
+        <Shopping
+          {...{ items, lang, run, weather }}
+          useItem={(id) => {
+            change({ locked: [id] });
+            show("looks");
+            window.scrollTo(0, 0);
+          }}
+        />
+      ) : data && view === "inspiration" ? (
         <Inspiration
           {...{ lang, items, run }}
           learn={prefs?.learn ?? true}
