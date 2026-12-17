@@ -1,16 +1,13 @@
 import os
+
 from colorama import Fore, Style, init
 from dotenv import load_dotenv
-from models import ClothingItem
+
+from models import ClothingItem, rating
+from storage import StorageError
 from wardrobe_manager import Wardrobe
 from weather_service import WeatherService
 
-# Setup Colorama to work on Windows and Mac
-init(autoreset=True)
-
-# Load the secret API key from the .env file
-load_dotenv()
-API_KEY = os.getenv("OPENWEATHER_API_KEY")
 
 def display_menu():
     """Shows the main menu to the user."""
@@ -24,121 +21,136 @@ def display_menu():
     print(f"{Fore.RED}7.{Fore.WHITE} Exit")
     return input(Fore.GREEN + "Choose an option: " + Style.RESET_ALL)
 
-def main():
-    """The main part of the program that runs everything."""
-    if not API_KEY:
-        print(Fore.RED + "Error: API Key not found. Please check your .env file.")
+
+def ask_rating(label):
+    return rating(int(input(f"{label} (1-5): ")))
+
+
+def add(wardrobe):
+    item = ClothingItem(
+        input("Item name: ").strip(),
+        input("Category (Top/Bottom): "),
+        input("Color: ").strip(),
+        ask_rating("Weather suitability"),
+        ask_rating("Formal level"),
+    )
+    wardrobe.add_item(item)
+    print(f"Added {item.name} to your wardrobe.")
+
+
+def remove(wardrobe):
+    matches = wardrobe.matching_names(input("Enter the name of the item to remove: "))
+    if not matches:
+        print("Item not found.")
         return
+    if len(matches) == 1:
+        item = matches[0]
+    else:
+        for i, match in enumerate(matches, 1):
+            print(f"{i}. {match}")
+        choice = int(input("Choose one item (0 to cancel): "))
+        if choice == 0:
+            return
+        if not 1 <= choice <= len(matches):
+            raise ValueError
+        item = matches[choice - 1]
+    wardrobe.remove_by_id(item.id)
+    print(f"Removed '{item.name}' from your wardrobe.")
 
-    # Create the wardrobe and weather service objects
-    my_wardrobe = Wardrobe()
-    weather_service = WeatherService(API_KEY)
 
+def suggest(wardrobe, weather):
+    city = input("Enter city: ")
+    score = weather.get_weather_score(city)
+    if score is None:
+        print("Weather unavailable. You can choose a weather score manually.")
+        score = ask_rating("Weather score")
+    outfit = wardrobe.suggest_outfit(score, ask_rating("Formal level"))
+    if not outfit:
+        print(Fore.RED + "No suitable items found in your wardrobe.")
+        return
+    top, bottom = outfit
+    print(Fore.MAGENTA + Style.BRIGHT + "\nSuggested Outfit:")
+    print(f"Top:    {top}\nBottom: {bottom}")
     while True:
-        choice = display_menu()
+        feedback = input("Did you like this suggestion? (y/n, Enter to skip): ").strip().lower()
+        if not feedback:
+            return
+        if feedback in ("y", "n"):
+            wardrobe.rate_outfit(outfit, feedback == "y")
+            print(Fore.GREEN + "Preferences updated.")
+            return
 
-        if choice == '1':
-            # Get details from the user for a new clothing item
-            name = input("Item name: ")
-            cat = input("Category (Top/Bottom): ")
-            color = input("Color: ")
-            try:
-                weather = int(input("Weather Suitability (1-5): "))
-                formal = int(input("Formal Level (1-5): "))
-                my_wardrobe.add_item(ClothingItem(name, cat, color, weather, formal))
-            except ValueError:
-                print(Fore.RED + "Invalid input. Please enter numbers.")
 
-        elif choice == '2':
-            # Suggest an outfit and ask if the user likes it
-            city = input("Enter city: ")
-            score = weather_service.get_weather_score(city)
-            if score:
-                try:
-                    formal = int(input("Formal level (1-5): "))
-                    result = my_wardrobe.suggest_outfit(score, formal)
+def travel(wardrobe, weather):
+    city = input("Destination city: ").strip()
+    days = ask_rating("Duration in days")
+    formal = ask_rating("Formality")
+    capacity = int(input("Suitcase capacity: "))
+    if not city or capacity <= 0:
+        raise ValueError
+    scores = weather.get_forecast_scores(city, days)
+    if not scores:
+        print("Complete forecast unavailable. Enter your own estimates.")
+        scores = [ask_rating(f"Day {d} weather score") for d in range(1, days + 1)]
+        source = "Manual estimates"
+    else:
+        source = "Forecast samples at 24-hour intervals"
+    packed, schedule, savings, used = wardrobe.plan_packing_list(scores, formal, capacity)
+    print(Fore.BLUE + Style.BRIGHT + f"\n--- Packing List for {city} ---")
+    print(f"{source}\nUsed Capacity: {used}/{capacity}")
+    if not packed:
+        print(Fore.RED + "No items were packed. Check constraints.")
+    for item in packed:
+        print(f"- {item}")
+    print(Fore.YELLOW + "\n--- Daily Outfit Schedule ---")
+    for entry in schedule:
+        print(entry)
+    print(f"Space saved by reuse on covered days: {savings:.1f}%")
+    if used == capacity:
+        print(Fore.RED + "Warning: Suitcase at maximum capacity!")
 
-                    if result:
-                        top, bottom = result
-                        print(f"\n{Fore.MAGENTA}{Style.BRIGHT}Suggested Outfit:")
-                        print(f"{Fore.WHITE}Top:    {top}")
-                        print(f"{Fore.WHITE}Bottom: {bottom}")
 
-                        # Get feedback to learn what the user likes
-                        feedback = input(Fore.CYAN + "\nDid you like this suggestion? (y/n): ").lower()
-                        if feedback == 'y':
-                            my_wardrobe.update_preference(top, True)
-                            my_wardrobe.update_preference(bottom, True)
-                            print(Fore.GREEN + "Awesome! I'll prioritize items like these.")
-                        else:
-                            my_wardrobe.update_preference(top, False)
-                            my_wardrobe.update_preference(bottom, False)
-                            print(Fore.YELLOW + "Understood. I'll adjust my recommendations.")
-                    else:
-                        print(Fore.RED + "No suitable items found in your wardrobe.")
-                except ValueError:
-                    print(Fore.RED + "Invalid formal level.")
-            else:
-                print(Fore.RED + "Could not retrieve weather data.")
-
-        elif choice == '3':
-            # Show all the clothes in the wardrobe
-            print(Fore.BLUE + Style.BRIGHT + "\n--- Current Wardrobe ---")
-            if not my_wardrobe.items:
-                print("Your wardrobe is empty.")
-            else:
-                for item in my_wardrobe.items:
+def run(wardrobe, weather):
+    while True:
+        try:
+            choice = display_menu()
+            if choice == "1":
+                add(wardrobe)
+            elif choice == "2":
+                suggest(wardrobe, weather)
+            elif choice == "3":
+                print(Fore.BLUE + Style.BRIGHT + "\n--- Current Wardrobe ---")
+                if not wardrobe.items:
+                    print("Your wardrobe is empty.")
+                for item in wardrobe.items:
                     print(item)
+            elif choice == "4":
+                remove(wardrobe)
+            elif choice == "5":
+                travel(wardrobe, weather)
+            elif choice == "6":
+                print(Fore.CYAN + wardrobe.get_wardrobe_analytics())
+            elif choice == "7":
+                print(Fore.RED + "Closing My Smart Wardrobe. Stay Stylish!")
+                return
+            else:
+                print("Choose an option from 1 to 7.")
+        except ValueError:
+            print(Fore.RED + "Invalid input. Check the fields and ranges.")
 
-        elif choice == '4':
-            # Remove a specific item by its name
-            name = input("Enter the name of the item to remove: ")
-            my_wardrobe.remove_item(name)
 
-        elif choice == '5':
-            # Plan what to pack for a trip based on suitcase space
-            city = input("Destination city: ")
-            try:
-                days = int(input("Duration (1-5 days): "))
-                formal = int(input("Formality (1-5): "))
-                max_vol = int(input("Suitcase Capacity: "))
+def main():
+    init(autoreset=True)
+    load_dotenv()
+    try:
+        run(Wardrobe(), WeatherService(os.getenv("OPENWEATHER_API_KEY")))
+    except StorageError as exc:
+        print(Fore.RED + str(exc))
+        return 1
+    except (EOFError, KeyboardInterrupt):
+        print("\nClosing My Smart Wardrobe.")
+    return 0
 
-                scores = weather_service.get_forecast_scores(city, days)
-
-                if scores:
-                    packed, schedule, efficiency, final_vol = my_wardrobe.plan_packing_list(scores, formal, max_vol)
-
-                    print(Fore.BLUE + Style.BRIGHT + f"\n--- Optimized Packing List for {city.capitalize()} ---")
-                    print(f"Used Capacity: {final_vol}/{max_vol}")
-
-                    if not packed:
-                        print(Fore.RED + "No items were packed. Check constraints.")
-                    else:
-                        for item in packed:
-                            print(f"- {item}")
-
-                        print(Fore.YELLOW + "\n--- Daily Outfit Schedule ---")
-                        for entry in schedule:
-                            if "full!" in entry:
-                                print(Fore.RED + entry)
-                            else:
-                                print(entry)
-
-                        print(Fore.GREEN + Style.BRIGHT + f"\n[Efficiency Report] Space Saved: {efficiency:.1f}%")
-                        if final_vol >= max_vol:
-                            print(Fore.RED + Style.BRIGHT + "Warning: Suitcase at maximum capacity!")
-                        print("------------------------------------------")
-            except ValueError:
-                print(Fore.RED + "Invalid input parameters.")
-
-        elif choice == '6':
-            # Show interesting facts about the wardrobe
-            print(Fore.CYAN + my_wardrobe.get_wardrobe_analytics())
-
-        elif choice == '7':
-            # Close the program
-            print(Fore.RED + Style.BRIGHT + "Closing My Smart Wardrobe. Stay Stylish!")
-            break
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
