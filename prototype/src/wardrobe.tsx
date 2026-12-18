@@ -383,6 +383,11 @@ export function WardrobeApp() {
             {problem}
             <Stylist
               {...{ items, lang, busy, run }}
+              updateItem={(row) =>
+                set((current) =>
+                  current.map((v) => (v.id === row.id ? row : v)),
+                )
+              }
               initial={styling}
               back={() => {
                 warn("");

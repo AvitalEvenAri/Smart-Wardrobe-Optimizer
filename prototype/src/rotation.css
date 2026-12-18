@@ -1,0 +1,156 @@
+.insightTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+.insightTabs button {
+  border-radius: 14px;
+  font-weight: 600;
+  background: var(--panel);
+  padding: 9px 15px;
+  border: 1px solid var(--hair);
+}
+.rotation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.rotation section,
+.costPanel {
+  min-width: 0;
+  border-radius: 24px;
+  padding: clamp(16px, 2.4vw, 32px);
+  border: 1px solid var(--hair);
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+.costPanel {
+  max-width: 800px;
+  margin-inline: auto;
+}
+.rotation h2,
+.costPanel h2,
+.capHero strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 12px;
+}
+.rotation p,
+.rotation small,
+.costPanel p {
+  line-height: 1.6;
+}
+.costFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 12px;
+  margin: 16px 0 8px;
+}
+.costFields label {
+  min-width: 0;
+  font-weight: 600;
+  font-size: 15px;
+}
+.turnRow,
+.trend {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: start;
+  width: 100%;
+  padding: 12px 0;
+  border-top: 1px solid var(--hair);
+  margin-top: 6px;
+}
+.turnRow > div,
+.trend span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.turnRow > span,
+.capGrid span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  background: var(--page);
+  overflow: hidden;
+}
+.turnRow > span {
+  width: clamp(56px, 6vw, 82px);
+  flex: none;
+}
+.turnRow img,
+.capGrid img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+button.turnRow:hover,
+button.turnRow:focus-visible {
+  color: var(--accent);
+  background: var(--selected);
+}
+.capHero {
+  background: var(--hero);
+  color: #442532;
+  border-radius: 20px;
+  margin: 16px 0;
+  padding: 18px;
+}
+.capHero h3 {
+  margin: 0 0 14px;
+  font-size: 21px;
+}
+.capGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  text-align: center;
+  font-size: 14px;
+}
+.capGrid span {
+  background: #fffaf7;
+  margin-bottom: 5px;
+}
+.rotation progress {
+  width: 50%;
+  height: 10px;
+  accent-color: var(--accent);
+}
+.capHero button.primary {
+  display: flex;
+  margin-top: 12px;
+}
+.capHero strong {
+  margin-top: 12px;
+}
+.costPanel form {
+  background: var(--page);
+  border-radius: 16px;
+  padding: 12px;
+}
+@media (max-width: 760px) {
+  .rotation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .insightTabs button {
+    padding: 8px 10px;
+    font-size: 14px;
+    flex: auto;
+  }
+  .turnRow {
+    gap: 8px;
+  }
+  .turnRow .plain {
+    max-width: 96px;
+  }
+  .capHero {
+    padding: 13px;
+  }
+}

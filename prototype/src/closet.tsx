@@ -36,6 +36,8 @@ export type Item = Fields & {
   id: string;
   photo_version: string | null;
   legacy_usage_count: number;
+  price_minor: number | null;
+  currency: string;
 };
 export const blank: Fields = {
   name: "",

@@ -1,3 +1,4 @@
+import { Rotation } from "./rotation";
 import { Chat, Shopping } from "./advisor";
 import { Inspiration } from "./inspiration";
 import { Travel } from "./travel";
@@ -7,7 +8,6 @@ import { api, groups, Picture, type Item } from "./closet";
 import {
   Calendar,
   DNA,
-  Insights,
   occasions,
   feels,
   moods,
@@ -55,6 +55,7 @@ const feedback: Options = {
   style: ["הסגנון", "Style"],
 };
 export function Stylist({
+  updateItem,
   items,
   lang,
   initial,
@@ -63,6 +64,7 @@ export function Stylist({
   back,
 }: {
   items: Item[];
+  updateItem: (row: Item) => void;
   lang: number;
   initial: string;
   run: (task: () => Promise<void>) => Promise<void>;
@@ -340,13 +342,24 @@ export function Stylist({
           }
         />
       ) : data && view === "insights" ? (
-        <Insights
-          {...{ items, today, lang }}
+        <Rotation
+          {...{ items, today, lang, run, updateItem, counts, offset }}
           history={data.history}
-          style={(id) => {
-            change({ locked: [id] });
-            show("looks");
-            window.scrollTo(0, 0);
+          build={(locked, occasion) => {
+            void run(async () => {
+              await load({
+                ...ctx,
+                locked,
+                target: today,
+                occasion: occasion === "all" ? ctx.occasion : occasion,
+                weather: forecast ? 3 : ctx.weather,
+              });
+              date(today);
+              source(null);
+              title("");
+              show("looks");
+              window.scrollTo(0, 0);
+            });
           }}
         />
       ) : (

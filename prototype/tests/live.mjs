@@ -396,6 +396,80 @@ try {
   await click("Style instead");
   await expect(p.locator('.fabric button[aria-pressed="true"]')).toHaveCount(1);
   await click("Back to closet");
+  const privateItems = await (
+    await p.request.get(url + "/api/v1/items")
+  ).json();
+  const top = privateItems.find((i) => i.category === "Top");
+  const changed = await p.request.put(url + "/api/v1/items/" + top.id, {
+    headers,
+    data: {
+      name: top.name,
+      category: "Top",
+      color: top.color,
+      status: "laundry",
+      weather: 3,
+      formal_level: 2,
+    },
+  });
+  expect(changed.status()).toBe(200);
+  await p.reload();
+  await click("Insights");
+  await click("Cost per wear");
+  await p.getByLabel("Find by name").fill(top.name);
+  await click("Set price");
+  await p.getByLabel("Purchase price").fill("125.50");
+  await p.getByRole("combobox", { name: "Currency" }).selectOption("EUR");
+  await click("Save price");
+  await expect(p.locator(".costPanel article b")).toContainText(
+    "€125.50 per wear",
+  );
+  await p.reload();
+  await click("Insights");
+  await click("Cost per wear");
+  await expect(p.locator(".costPanel")).toContainText("€125.50 per wear");
+  await click("Capsule & gaps");
+  await expect(p.locator(".rotation")).toContainText(
+    "Matching pieces are in laundry",
+  );
+  await click("View laundry");
+  await expect(p.locator(".rotation .turnRow")).toContainText(
+    "Additional looks · 2",
+  );
+  await click("עברית");
+  await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  if (shots)
+    await p.screenshot({ path: shots + "/Laundry.png", fullPage: true });
+  await click("English");
+  await click("Mark clean");
+  await expect(p.locator(".rotation")).toContainText("Basket empty");
+  await click("Capsule & gaps");
+  await expect(p.locator(".capGrid>div")).toHaveCount(3);
+  await p.getByRole("combobox", { name: "Item cap" }).selectOption("2");
+  await expect(p.locator(".capGrid>div")).toHaveCount(2);
+  await p.getByRole("combobox", { name: "Item cap" }).selectOption("6");
+  await expect(p.locator(".capGrid>div")).toHaveCount(3);
+  await click("עברית");
+  await p.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  if (shots)
+    await p.screenshot({ path: shots + "/CapsulePhone.png", fullPage: true });
+  await p.setViewportSize({ width: 1280, height: 900 });
+  if (shots)
+    await p.screenshot({ path: shots + "/Capsule.png", fullPage: true });
+  await click("סגנון ואתגרים");
+  await expect(p.locator(".rotation .capHero").first()).toContainText("1 / 3");
+  if (shots)
+    await p.screenshot({ path: shots + "/Challenges.png", fullPage: true });
+  await click("עלות ללבישה");
+  await expect(p.locator(".costPanel")).toContainText("125.50");
+  if (shots) await p.screenshot({ path: shots + "/Costs.png", fullPage: true });
+  await click("קפסולה וחוסרים");
+  await p.locator("button.turnRow").first().click();
+  await expect(p.locator('.fabric button[aria-pressed="true"]')).toHaveCount(2);
+  await click("English");
+  await click("Back to closet");
   for (const row of await (await p.request.get(url + "/api/v1/items")).json())
     expect(
       (
