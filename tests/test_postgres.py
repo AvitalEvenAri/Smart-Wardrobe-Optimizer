@@ -617,3 +617,40 @@ async def test_private_advisor(database):
         assert not (await post("style/purchase", b, **dress))["similar"]
         assert len((await client.get("items", headers=auth(a))).json()) == 1
         assert not (await post("style/recommend", a))["looks"]
+
+
+@pytest.mark.anyio
+async def test_cost_and_laundry_private(database):
+    with database.begin() as db:
+        _, a = issue(db)
+        _, b = issue(db)
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1/"
+        ) as client,
+    ):
+        dress = dict(category="Dress", name="Day", status="laundry")
+        row = (await client.post("items", headers=auth(a), json=dress)).json()
+        assert row["price_minor"] is None
+        url = "items/" + row["id"]
+        data = dict(currency="EUR", price_minor=12345)
+        assert (await client.patch(url + "/cost", headers=auth(b), json=data)).status_code == 404
+        for invalid in (-1, 2.5, True):
+            assert (
+                await client.patch(
+                    url + "/cost", headers=auth(a), json=dict(price_minor=invalid, currency="EUR")
+                )
+            ).status_code == 422
+        assert (await client.patch(url + "/cost", headers=auth(a), json=data)).json()[
+            "currency"
+        ] == "EUR"
+        assert (await client.put(url, headers=auth(a), json=dress)).json()["price_minor"] == 12345
+        assert (await client.post(url + "/clean", headers=auth(b), json={})).status_code == 404
+        params = dict(offset=0, limit=4, occasion="all")
+        for token, n in ((a, 1), (b, 0)):
+            result = await client.post("style/rotation", headers=auth(token), json=params)
+            assert len(result.json()["laundry"]) == n
+        clean = (await client.post(url + "/clean", headers=auth(a), json={})).json()
+        assert clean["status"] == "available" and clean["price_minor"] == 12345
+        assert (await client.post(url + "/clean", headers=auth(a), json={})).status_code == 404

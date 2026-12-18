@@ -40,6 +40,7 @@ from backend.inspiration import Bookmark, Reference, search
 from backend.media import MAX_FILE, normalize
 from backend.personal import Preferences, learn, local_today
 from backend.preflight import legacy_row
+from backend.rotation import analyze_closet
 from backend.styling import complete, identity, rank
 from backend.travel import Check, Trip, optimize
 from backend.vision import analyze, thumbnail_outline
@@ -114,6 +115,8 @@ class ItemView(BaseModel):
     weather: int | None
     formal_level: int | None
     volume: int | None
+    price_minor: int | None
+    currency: str
     preference_score: int
     legacy_usage_count: int
 
@@ -791,3 +794,66 @@ def evaluate_purchase(data: ItemInput, auth: Auth):
     if not data.color:
         raise HTTPException(422, "Color required")
     return purchase(data, advisor_closet(auth))
+
+
+class Cost(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    price_minor: int | None = Field(ge=0, le=2147483647)
+    currency: Literal["ILS", "EUR", "USD", "GBP"]
+
+
+@app.patch("/api/v1/items/{item_id}/cost")
+def set_cost(item_id: UUID, data: Cost, auth: Auth) -> ItemView:
+    db, uid, _ = auth
+    return found(
+        db.execute(
+            items.update().where(owned(uid, item_id)).values(**data.model_dump()).returning(items)
+        )
+        .mappings()
+        .one_or_none()
+    )
+
+
+@app.post("/api/v1/items/{item_id}/clean")
+def clean(item_id: UUID, auth: Auth) -> ItemView:
+    db, uid, _ = auth
+    return found(
+        db.execute(
+            items.update()
+            .where(owned(uid, item_id), items.c.status == "laundry")
+            .values(status="available")
+            .returning(items)
+        )
+        .mappings()
+        .one_or_none()
+    )
+
+
+class Rotation(BaseModel):
+    offset: int = Field(ge=-720, le=840)
+    limit: int = Field(ge=2, le=12)
+    occasion: Literal["all", "casual", "work", "evening", "sport"]
+
+
+@app.post("/api/v1/style/rotation")
+def rotation(data: Rotation, auth: Auth):
+    db, uid, _ = auth
+    today = local_today(data.offset)
+
+    def events(table):
+        return db.execute(
+            sa.select(table.c.day, looks.c.pieces)
+            .join(looks)
+            .where(table.c.user_id == uid)
+            .order_by(table.c.day, table.c.look_id)
+        ).all()
+
+    return analyze_closet(
+        advisor_closet(auth),
+        events(wears),
+        events(plans),
+        today,
+        Preferences(**(profile(auth) or {})).colors,
+        data.limit,
+        data.occasion,
+    )

@@ -31,6 +31,11 @@ items = sa.Table(
     sa.Column("weather", sa.SmallInteger),
     sa.Column("formal_level", sa.SmallInteger),
     sa.Column("volume", sa.Integer),
+    sa.Column("price_minor", sa.Integer),
+    sa.Column("currency", sa.String(3), nullable=False, server_default="ILS"),
+    sa.CheckConstraint(
+        "price_minor >= 0 AND currency IN ('ILS','EUR','USD','GBP')", name="price_valid"
+    ),
     sa.Column("preference_score", sa.Integer, nullable=False),
     sa.Column("legacy_usage_count", sa.Integer, nullable=False),
     sa.CheckConstraint(
