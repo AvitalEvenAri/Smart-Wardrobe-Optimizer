@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: forma-private-wardrobe
+    runtime: python
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: python -m pip install -r requirements.txt && cd prototype && npm ci --no-audit && npm run build
+    startCommand: python -m backend.hosted
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.12"
+      - key: NODE_VERSION
+        value: "24.12.0"
+      - key: PGSSLROOTCERT
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: DATABASE_URL
+        sync: false
+      - key: FORMA_INVITE
+        generateValue: true
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
