@@ -198,7 +198,7 @@ export function Travel({
               }}
             />
           </label>
-          <div className="duo">
+          <div className="duo tripDates">
             <label>
               {t("יציאה", "Departure")}
               <input

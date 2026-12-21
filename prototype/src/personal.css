@@ -23,8 +23,12 @@
   background: var(--panel);
   border: 1px solid var(--hair);
 }
-.personalNav button:hover,
-.profilePrompt:hover,
+@media (hover: hover) and (pointer: fine) {
+  .personalNav button:hover,
+  .profilePrompt:hover {
+    border-color: var(--accent);
+  }
+}
 .shortcuts button:first-child {
   color: var(--accent);
   background: var(--selected);

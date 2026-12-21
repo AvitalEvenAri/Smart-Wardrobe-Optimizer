@@ -374,7 +374,7 @@ export function Stylist({
           )}
           <div className="composer">
             <aside>
-              <label>
+              <label className="outfitDate">
                 {t("תאריך הלוק", "Outfit date")}
                 <input
                   type="date"

@@ -30,6 +30,9 @@
   gap: 10px;
   margin-block: 6px;
 }
+.voyage .tripDates {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 196px), 1fr));
+}
 .voyage label {
   display: block;
   font-weight: 600;

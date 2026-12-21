@@ -384,7 +384,7 @@ body:has(.real) {
   min-width: 0;
 }
 .composer {
-  grid-template-columns: minmax(220px, 27%) minmax(0, 1fr);
+  grid-template-columns: minmax(246px, 27%) minmax(0, 1fr);
   align-items: start;
 }
 .composer aside,
@@ -400,6 +400,17 @@ body:has(.real) {
   background: var(--hero);
   color: #492c37;
   gap: 12px;
+}
+.composer aside .outfitDate {
+  grid-column: 1 / -1;
+}
+.studio input[type="date"] {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.studio input[type="date"]::-webkit-date-and-time-value {
+  text-align: start;
 }
 .composer aside small {
   color: inherit;
