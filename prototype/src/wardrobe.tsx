@@ -14,7 +14,7 @@ import {
   Upload,
   Check,
 } from "lucide-react";
-import { Logo, Editorial } from "./visuals";
+import { Logo, Editorial, ImageFilter } from "./visuals";
 
 import { Shirt } from "lucide-react";
 import {
@@ -230,6 +230,7 @@ export function WardrobeApp() {
       } else report(result);
     });
   }
+  const availableCount = items.filter((i) => i.status === "available").length;
   const visible = items.filter(
     (i) =>
       (!cat || cat === i.category) &&
@@ -268,6 +269,7 @@ export function WardrobeApp() {
   ));
   return (
     <div className="real">
+      <ImageFilter />
       <header>
         <div className="container bar">
           <Logo />
@@ -410,51 +412,55 @@ export function WardrobeApp() {
         ) : (
           <>
             <section className="welcome">
-              <div>
+              <div className="closetSummary">
                 <h1>{t("הארון שלי", "My closet")}</h1>
                 <p>
-                  {items.length} {t("פריטים", "items")} ·{" "}
-                  {items.filter((i) => i.status === "available").length}{" "}
-                  {t("זמינים", "available")}
+                  {items.length === 1
+                    ? t("פריט אחד", "1 item")
+                    : items.length + " " + t("פריטים", "items")}{" "}
+                  ·{" "}
+                  {availableCount === 1
+                    ? t("אחד זמין", "1 available")
+                    : availableCount + " " + t("זמינים", "available")}
                 </p>
-                <div className="actions">
-                  <button
-                    className="secondary"
-                    onClick={() => {
-                      warn("");
-                      start("");
-                    }}
-                  >
-                    {t("סטיילינג אישי", "Style studio")}
-                  </button>
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      warn("");
-                      show("add");
-                    }}
-                  >
-                    <Plus />
-                    {t("הוספת פריט", "Add item")}
-                  </button>
-                  <button
-                    className="secondary"
-                    onClick={() => {
-                      warn("");
-                      show("import");
-                    }}
-                  >
-                    <Upload />
-                    {t("ייבוא", "Import")}
-                  </button>
-                  <a
-                    className="secondary export"
-                    href="/api/v1/export"
-                    download="forma-closet.zip"
-                  >
-                    {t("הורדת עותק אישי", "Download archive")}
-                  </a>
-                </div>
+              </div>
+              <div className="actions">
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    warn("");
+                    start("");
+                  }}
+                >
+                  {t("סטיילינג אישי", "Style studio")}
+                </button>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    warn("");
+                    show("add");
+                  }}
+                >
+                  <Plus />
+                  {t("הוספת פריט", "Add item")}
+                </button>
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    warn("");
+                    show("import");
+                  }}
+                >
+                  <Upload />
+                  {t("ייבוא", "Import")}
+                </button>
+                <a
+                  className="secondary export"
+                  href="/api/v1/export"
+                  download="forma-closet.zip"
+                >
+                  {t("הורדת עותק אישי", "Download archive")}
+                </a>
               </div>
               <div aria-hidden className="decoration" dir="ltr">
                 <span

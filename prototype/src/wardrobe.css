@@ -16,7 +16,6 @@ body:has(.real) {
 }
 .gate,
 .welcome {
-  display: flex;
   align-items: center;
   justify-content: space-around;
   gap: 5%;
@@ -26,6 +25,7 @@ body:has(.real) {
   color: #502838;
 }
 .gate {
+  display: flex;
   min-height: min(690px, 80vh);
 }
 .gate form {
@@ -70,24 +70,53 @@ body:has(.real) {
   border: 6px solid white;
 }
 .welcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(33%, 360px);
+  gap: 18px 5%;
   padding: 24px 6%;
-  justify-content: space-between;
+  overflow-wrap: anywhere;
   background: linear-gradient(110deg, #f7dfd9, #fff2ed);
 }
+.night .welcome {
+  background: linear-gradient(110deg, #432835, #35252f);
+  color: var(--text);
+}
+.night .welcome p {
+  color: var(--muted);
+}
+.welcome .closetSummary {
+  align-self: end;
+}
+.welcome .actions {
+  align-self: start;
+  flex-wrap: wrap;
+}
+.welcome .actions > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.welcome .actions svg {
+  flex-shrink: 0;
+}
 .welcome p {
-  margin: 10px 0 20px;
+  margin: 8px 0 0;
   color: #684250;
 }
 .decoration {
-  width: 40%;
-  max-width: 420px;
+  /* The parent grid follows the UI direction. Only the collage is LTR. */
+  grid-column: 2;
+  grid-row: 1 / 3;
+  width: 100%;
   position: relative;
-  aspect-ratio: 2.1;
+  aspect-ratio: 1.7;
+  pointer-events: none;
+  isolation: isolate;
 }
 .decoration .product {
   position: absolute;
   width: 48%;
-  left: 10%;
+  left: 7%;
+  top: 8%;
   transform: rotate(-14deg);
   z-index: 1;
 }
@@ -97,10 +126,22 @@ body:has(.real) {
   z-index: 0;
 }
 .decoration .product:last-child {
-  left: 69%;
-  bottom: -2%;
+  left: 68%;
+  top: auto;
+  bottom: 4%;
   width: 30%;
   transform: rotate(8deg);
+}
+@media (max-width: 1050px) {
+  .welcome .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .real .welcome .actions > :is(button, a.export) {
+    height: 100%;
+    padding: 6px 10px;
+    text-align: center;
+  }
 }
 .filters {
   display: flex;
@@ -243,22 +284,24 @@ body:has(.real) {
     font-size: 26px;
   }
   .welcome {
-    position: relative;
-    padding: 24px;
+    grid-template-columns: minmax(0, 1fr) min(36%, 142px);
+    gap: 16px 12px;
+    padding: 20px;
     border-radius: 26px;
   }
-  .welcome .actions {
-    gap: 6px;
+  .welcome .closetSummary {
+    align-self: center;
   }
-  .welcome .actions button {
-    padding: 0 12px;
+  .welcome .actions {
+    grid-column: 1 / -1;
+    gap: 8px;
+  }
+  .real .welcome .actions > :is(button, a.export) {
+    padding: 6px 8px;
     font-size: 14px;
   }
   .decoration {
-    position: absolute;
-    inset-inline-end: 5%;
-    top: 19%;
-    width: 36%;
+    grid-row: 1;
   }
   .welcome h1 {
     font-size: 26px;
@@ -287,6 +330,7 @@ body:has(.real) {
     display: none;
   }
   .welcome {
+    grid-template-columns: minmax(0, 1fr);
     padding: 16px;
   }
 }
@@ -455,9 +499,6 @@ body:has(.real) {
 }
 .journal button {
   text-align: start;
-}
-.welcome .actions {
-  flex-wrap: wrap;
 }
 @media (max-width: 760px) {
   .composer,
