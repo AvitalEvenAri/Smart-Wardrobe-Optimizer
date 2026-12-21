@@ -28,6 +28,8 @@ npm run dev
 
 `npm run build` יוצר את `dist/index.html` עם התסריטים, התמונות, הגופנים והודעות הרישוי בקובץ אחד. רכיבי העיצוב מוגדרים ב־`src/style.css`, `src/views.css` ו־`src/responsive.css`. קובץ הנתונים הוא `src/data.ts`.
 
+בנוסף נבנית גרסת השרת ב־`dist/live` עם קבצים ציבוריים נפרדים. הוראות התקנה ובדיקות מכשירים מופיעות ב[מדריך שלב 8](../docs/phase-8.md).
+
 `npm test` מבצע בדיקת טיפוסים, בנייה ובדיקות Playwright. הבדיקות משתמשות ב־Chromium בנתיב `/usr/bin/chromium`, בדפדפן שמוגדר דרך `CHROMIUM_PATH` או בהתקנת Playwright Chromium. במידת הצורך אפשר להתקין את האחרון באמצעות `npx playwright install chromium`.
 
 הבדיקות טוענות את מסמך ההפצה באמצעות Playwright Route מקומי וחוסמות בקשות חיצוניות. בדיקת רוחבי המסך מאמתת היעדר גלישה אופקית במסמך הראשי. לפני כל הפצה יש לבדוק בנפרד את Safari ב־iPhone, דפדפני Android, בחירת תמונות ופתיחת הקובץ במכשיר אמיתי.

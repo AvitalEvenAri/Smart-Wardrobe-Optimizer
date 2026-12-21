@@ -1,3 +1,4 @@
+import { Install, sessionChanged } from "./install";
 import { useState, useEffect, useRef } from "react";
 import {
   Camera,
@@ -97,6 +98,14 @@ export function WardrobeApp() {
     document.documentElement.lang = lang ? "en" : "he";
     document.documentElement.dataset.theme = "Soft";
     document.documentElement.classList.toggle("night", dark);
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute(
+        "content",
+        getComputedStyle(document.documentElement)
+          .getPropertyValue("--page")
+          .trim(),
+      );
     localStorage.setItem("lang", lang ? "en" : "he");
     localStorage.setItem("dark", String(dark));
   }, [dark, lang]);
@@ -263,6 +272,7 @@ export function WardrobeApp() {
         <div className="container bar">
           <Logo />
           <div className="tools">
+            <Install lang={lang} />
             <button onClick={() => language(1 - lang)}>
               {t("English", "עברית")}
             </button>
@@ -278,6 +288,7 @@ export function WardrobeApp() {
                 onClick={() =>
                   run(async () => {
                     await api("session", "DELETE");
+                    sessionChanged();
                     location.reload();
                   })
                 }
@@ -305,6 +316,7 @@ export function WardrobeApp() {
                     ...Object.fromEntries(data),
                     locale: lang ? "en" : "he",
                   });
+                  sessionChanged();
                   await load();
                 });
               }}

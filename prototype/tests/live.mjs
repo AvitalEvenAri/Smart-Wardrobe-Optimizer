@@ -9,8 +9,11 @@ const browser = await chromium.launch({
     : undefined,
 });
 try {
-  const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  p.setDefaultTimeout(4500);
+  const mobile = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+  });
+  const p = await mobile.newPage();
+  p.setDefaultTimeout(10000);
   p.on("pageerror", (e) => console.error(e.name));
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   const user = randomUUID(),
@@ -22,8 +25,49 @@ try {
     await click(create ? "Create account" : "Sign in");
     await expect(p.getByRole("heading", { name: "My closet" })).toBeVisible();
   }
+  const transferred = (page) =>
+    page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .filter((entry) => new URL(entry.name).pathname.startsWith("/assets/"))
+        .reduce((total, entry) => total + entry.transferSize, 0),
+    );
   await p.goto(url);
+  await p.getByRole("heading").first().waitFor();
+  await p.evaluate(() => document.fonts.ready);
+  const cold = await transferred(p);
+  const revisit = await mobile.newPage();
+  await revisit.goto(url);
+  await revisit.getByRole("heading").first().waitFor();
+  await revisit.evaluate(() => document.fonts.ready);
+  const warm = await transferred(revisit);
+  console.log("Public assets in bytes", { cold, warm });
+  expect(warm).toBeLessThan(cold);
+  await revisit.close();
+  await click("התקנת האפליקציה");
+  await click("iPhone / iPad");
+  await expect(p.getByRole("dialog")).toContainText("Safari");
+  if (process.env.FORMA_SHOTS)
+    await p.screenshot({ path: process.env.FORMA_SHOTS + "/Install.png" });
+  await p.keyboard.press("Escape");
   await click("English");
+  await p.setViewportSize({ width: 320, height: 720 });
+  await click("Install app");
+  await click("Android");
+  await expect(p.getByRole("dialog")).toContainText("Chrome");
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+  await click("Close");
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await p.context().setOffline(true);
+  await expect(p.getByText(/You’re offline/)).toBeVisible();
+  await p.reload({ waitUntil: "domcontentloaded" });
+  await expect(p.getByText("אין חיבור לארון")).toBeVisible();
+  await p.context().setOffline(false);
+  await p.getByRole("link", { name: /Retry/ }).click();
+  await p.waitForLoadState("load");
   await credentials(user);
   await click("Add item");
   await p
@@ -38,7 +82,9 @@ try {
   await p.reload();
   await expect(p.locator(".card img")).toHaveCount(2);
   const photo = await p.locator(".card img").first().getAttribute("src");
-  expect((await p.request.get(url + photo)).status()).toBe(200);
+  const privateResponse = await p.request.get(url + photo);
+  expect(privateResponse.status()).toBe(200);
+  expect(privateResponse.headers()["cache-control"]).toBe("no-store");
   // A separate desktop session shares the mobile closet, but not its cookie.
   const desk = await browser.newPage({
     viewport: { width: 1366, height: 900 },
@@ -77,7 +123,15 @@ try {
   await click("Confirm deletion");
   await expect(p.locator(".card")).toHaveCount(1);
   const privateImage = await p.locator(".card img").first().getAttribute("src");
+  expect(await p.evaluate(() => caches.keys())).toEqual([]);
+  const other = await p.context().newPage();
+  await other.goto(url);
+  await expect(other.locator(".card")).toHaveCount(1);
   await click("Sign out");
+  await expect(
+    other.getByRole("heading", { name: "Your own closet" }),
+  ).toBeVisible();
+  await other.close();
   await credentials(randomUUID());
   await expect(p.locator(".card")).toHaveCount(0);
   expect((await p.request.get(url + privateImage)).status()).toBe(404);

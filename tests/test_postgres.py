@@ -236,7 +236,7 @@ def test_live_closet(database, tmp_path):
             ["node", "tests/live.mjs", base, str(tmp_path), str(src)],
             cwd=ROOT / "prototype",
             check=True,
-            timeout=90,
+            timeout=240,  # Full mobile, desktop and offline flow on shared CI runners.
         )
         from zipfile import ZipFile
 
