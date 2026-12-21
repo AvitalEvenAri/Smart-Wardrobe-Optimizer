@@ -40,6 +40,21 @@ with np.load(Path(__file__).with_name("silhouette.npz"), allow_pickle=False) as 
     W, B, V, C = (weights[x] for x in "wbvc")
 
 
+def predict_label(probabilities):
+    """Fall back to a family only when the model agrees across subtypes."""
+    index = int(probabilities.argmax())
+    category, kind = LABELS[index]
+    score = float(probabilities[index])
+    if score >= 0.65:
+        return dict(category=category, kind=kind, score=round(score, 2))
+    family = sum(
+        float(p) for (group, _), p in zip(LABELS, probabilities, strict=True) if group == category
+    )
+    if family >= 0.90:
+        return dict(category=category, score=round(family, 2))
+    return {}
+
+
 def classify(mask):
     mask = mask.crop(mask.getbbox())
     if min(mask.size) < 8 or mask.histogram()[255] > 0.92 * mask.width * mask.height:
@@ -52,10 +67,10 @@ def classify(mask):
     x = np.asarray(canvas, dtype="float32").flatten() / 255
     logits = np.maximum(0, x @ W + B) @ V + C
     prob = np.exp(logits - logits.max())
-    score = float(prob.max() / prob.sum())
-    if score < 0.65:
+    prediction = predict_label(prob / prob.sum())
+    if not prediction:
         return {}
-    category, kind = LABELS[logits.argmax()]
+    category = prediction["category"]
     # Reject conflicting silhouettes, including diagonally placed pairs and flared skirts.
     ys, xs = np.nonzero(np.asarray(mask))
     if np.std(xs) and np.std(ys) and abs(np.corrcoef(xs, ys)[0, 1]) > 0.32:
@@ -65,7 +80,7 @@ def classify(mask):
         return {}
     if category == "Dress" and np.ptp(xs[ys < mask.height * 0.3]) < 0.68 * mask.width:
         return {}
-    return dict(category=category, kind=kind, score=round(score, 2))
+    return prediction
 
 
 def components(binary):

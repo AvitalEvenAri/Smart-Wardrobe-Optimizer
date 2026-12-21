@@ -141,3 +141,20 @@ def test_city_day_and_time(monkeypatch):
     assert forecast.forecast("Haifa", date(2030, 2, 2), 9) is None
     monkeypatch.setattr(forecast, "fetch", lambda *a, **kw: {})
     assert forecast.forecast("unknown", d, 9) is None
+
+
+def test_category_consensus_does_not_guess_subtype():
+    import numpy as np
+
+    from backend.vision import predict_label
+
+    assert predict_label(np.array([0.49, 0.05, 0.21, 0, 0, 0, 0.25, 0, 0, 0])) == {
+        "category": "Top",
+        "score": 0.95,
+    }
+    assert predict_label(np.array([0, 0, 0, 0, 0, 0.45, 0, 0.35, 0.06, 0.14])) == {
+        "category": "Footwear",
+        "score": 0.94,
+    }
+    assert not predict_label(np.array([0.48, 0.35, 0.17, 0, 0, 0, 0, 0, 0, 0]))
+    assert predict_label(np.array([0, 0.8, 0.2, 0, 0, 0, 0, 0, 0, 0]))["kind"] == "Trousers"
