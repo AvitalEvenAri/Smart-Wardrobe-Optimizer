@@ -14,7 +14,8 @@ try {
   });
   const p = await mobile.newPage();
   p.setDefaultTimeout(10000);
-  p.on("pageerror", (e) => console.error(e.name));
+  const pageErrors = [];
+  p.on("pageerror", (e) => pageErrors.push(e.name));
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
   const user = randomUUID(),
     password = randomUUID();
@@ -89,6 +90,7 @@ try {
   const desk = await browser.newPage({
     viewport: { width: 1366, height: 900 },
   });
+  desk.on("pageerror", (e) => pageErrors.push(e.name));
   await desk.goto(url);
   expect((await desk.request.get(url + photo)).status()).toBe(401);
   await desk.getByRole("button", { name: "English" }).click();
@@ -555,6 +557,7 @@ try {
   );
   await p.setViewportSize({ width: 1300, height: 900 });
   await expect(p.locator(".card")).toHaveCount(13);
+  expect(pageErrors).toEqual([]);
 } finally {
   await browser.close();
 }

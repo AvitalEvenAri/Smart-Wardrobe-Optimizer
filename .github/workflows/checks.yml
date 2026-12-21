@@ -44,5 +44,7 @@ jobs:
           cache: npm
           cache-dependency-path: prototype/package-lock.json
       - run: npm ci --no-audit
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - run: npm test
+      - name: Check signed-in mobile layout on WebKit
+        run: QA_WEBKIT=1 npx playwright test tests/closet-layout.spec.ts

@@ -1,5 +1,7 @@
 # Smart Wardrobe Optimizer
 
+[בדיקות מובייל בארון האישי](docs/closet-mobile-qa.md)
+
 [שלב 8 · התקנה במסך הבית ופרטיות במובייל](docs/phase-8.md)
 
 [שלב 7B · קפסולה, עלות ללבישה, אתגרים וכביסה](docs/phase-7b.md)
