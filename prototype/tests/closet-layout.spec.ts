@@ -270,3 +270,103 @@ for (const lang of ["he", "en"]) {
     },
   );
 }
+
+test("Hebrew crop stays local until analysis and protects manual changes", async ({
+  page,
+}) => {
+  const { origin, errors } = await setup(page, "he");
+  let requests = 0;
+  const garment = {
+    name: "פריט",
+    category: "Bottom",
+    subcategory: "מכנסיים",
+    weather: 3,
+    season: "סתיו",
+    style_tag: "קלאסי",
+    material: "כותנה",
+    status: "available",
+    color: "blue",
+  };
+  await page.route("**/api/v1/items?*", (route) =>
+    route.fulfill({
+      json: [
+        { ...garment, id: "a1", formal_level: 3 },
+        { ...garment, id: "b2", formal_level: 2 },
+      ],
+    }),
+  );
+  await page.route("**/api/v1/recognize", (route) => {
+    requests++;
+    return route.fulfill({
+      json: {
+        duplicate: null,
+        regions: [
+          {
+            category: "Bottom",
+            kind: "Trousers",
+            score: 0.89,
+            colors: ["blue", "white"],
+            striped: true,
+            photo: readFileSync("pwa/icon-180.png").toString("base64"),
+          },
+        ],
+      },
+    });
+  });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto(origin);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("הוספת פריט").tap();
+  await page.locator("input[multiple]").setInputFiles("pwa/icon-512.png");
+  await button("חיתוך תמונה").tap();
+  const frame = page.locator(".cropFrame");
+  await expect(frame).toBeVisible();
+  const point = (await frame.boundingBox())!;
+  await page.mouse.move(point.x + 1, point.y + 1);
+  await page.mouse.down();
+  await page.mouse.move(
+    point.x + point.width * 0.25,
+    point.y + point.height * 0.25,
+    { steps: 5 },
+  );
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await frame.boundingBox())!.width)
+    .toBeLessThan(point.width * 0.82);
+  expect(
+    await page.locator("dialog").evaluate((d) => d.scrollWidth - d.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await button("איפוס").tap();
+  await expect(page.getByRole("slider", { name: "שמאל" })).toHaveValue("0");
+  await page.getByRole("slider", { name: "שמאל" }).press("PageUp");
+  await button("אישור חיתוך").tap();
+  await expect
+    .poll(() =>
+      page
+        .locator(".portrait img")
+        .evaluate((i: HTMLImageElement) => i.naturalWidth),
+    )
+    .toBe(461);
+  expect(requests).toBe(0);
+  const name = page.getByLabel("שם הפריט");
+  await name.fill("השם שלי");
+  await page.getByLabel("מילוי אוטומטי מתמונה").check();
+  await expect(page.getByLabel("תת־קטגוריה")).toHaveValue("מכנסיים");
+  await expect(name).toHaveValue("השם שלי");
+  await expect(page.getByLabel("צבע נוסף", { exact: true })).toHaveValue("לבן");
+  await expect(page.getByLabel("דוגמה", { exact: true })).toHaveValue("פסים");
+  await expect(page.getByLabel("עונה", { exact: true })).toHaveValue("סתיו");
+  await expect(page.getByLabel("בד לפי התווית")).toHaveValue("");
+  await expect(page.getByRole("combobox", { name: "רשמיות" })).toHaveValue("");
+  await expect(page.getByRole("combobox", { name: /מזג אוויר/ })).toHaveValue(
+    "3",
+  );
+  await button("הסרת תמונה").tap();
+  await expect(page.getByLabel("תת־קטגוריה")).toHaveValue("");
+  await expect(name).toHaveValue("השם שלי");
+  await page.locator("input[multiple]").setInputFiles("pwa/icon-192.png");
+  await expect(page.getByLabel("תת־קטגוריה")).toHaveValue("מכנסיים");
+  expect(requests).toBe(2);
+  expect(errors).toEqual([]);
+});

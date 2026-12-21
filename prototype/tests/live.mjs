@@ -152,8 +152,35 @@ try {
   ).toBeVisible();
   await p.keyboard.press("Escape");
   await click("Add item");
-  await p.locator("input[multiple]").setInputFiles(dir + "/pants.webp");
-  await click("Identify & cut out");
+  // Crop just the trousers on the device before inviting the server to analyze.
+  let scans = 0;
+  p.on("request", (r) => {
+    if (r.url().endsWith("/api/v1/recognize")) scans++;
+  });
+  await p.locator("input[multiple]").setInputFiles(dir + "/pair.webp");
+  await click("Crop photo");
+  await p.getByRole("slider", { name: "Left" }).press("End");
+  await click("Cancel crop");
+  await click("Crop photo");
+  const left = p.getByRole("slider", { name: "Left" });
+  await expect(left).toHaveValue("0");
+  for (let i = 0; i < 5; i++) await left.press("PageUp");
+  await expect(left).toHaveValue("50");
+  if (process.env.FORMA_SHOTS)
+    await p.screenshot({ path: process.env.FORMA_SHOTS + "/Crop.png" });
+  await click("Apply crop");
+  await expect(p.locator(".cropEditor")).toHaveCount(0);
+  await expect
+    .poll(() => p.locator(".portrait img").evaluate((i) => i.naturalWidth))
+    .toBe(512);
+  expect(scans).toBe(0);
+  await p.getByLabel("Auto-fill from photo").check();
+  await expect(p.getByLabel("Item name")).toHaveValue("Trousers");
+  await expect(
+    p.getByRole("combobox", { name: "Category", exact: true }),
+  ).toHaveValue("Bottom");
+  expect(scans).toBe(1);
+  await p.getByLabel("Auto-fill from photo").uncheck();
   await expect(p.locator(".region")).toContainText("Trousers");
   const shots = process.env.FORMA_SHOTS;
   if (shots) await p.screenshot({ path: shots + "/Recognition.png" });

@@ -1,5 +1,7 @@
 # Smart Wardrobe Optimizer
 
+[חיתוך תמונות ומילוי אוטומטי של פרטים](docs/photo-review.md)
+
 [בדיקות מובייל בארון האישי](docs/closet-mobile-qa.md)
 
 [שלב 8 · התקנה במסך הבית ופרטיות במובייל](docs/phase-8.md)
