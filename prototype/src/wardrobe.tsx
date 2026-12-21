@@ -29,6 +29,7 @@ import {
   session,
 } from "./closet";
 import { Stylist } from "./stylist";
+import { CropEditor } from "./crop";
 import { Recognition, type PendingPhoto } from "./recognition";
 function Preview({ file }: { file: File }) {
   const [url, set] = useState("");
@@ -57,10 +58,49 @@ export function WardrobeApp() {
   const [selected, select] = useState<Item>();
   const [draft, change] = useState(blank);
   const [files, queue] = useState<PendingPhoto[]>([]);
+  const [auto, automate] = useState(false);
+  const [cropping, crop] = useState(false);
+  const suggested = useRef<Partial<Fields>>({});
+  const chosenCategory = useRef(false);
+  function replacePhotos(next: PendingPhoto[]) {
+    const copy = { ...draft };
+    for (const key of Object.keys(suggested.current) as (keyof Fields)[]) {
+      if (
+        copy[key] === suggested.current[key] &&
+        !(key === "category" && chosenCategory.current)
+      )
+        Object.assign(copy, { [key]: blank[key] });
+    }
+    suggested.current = {};
+    change(copy);
+    queue(next);
+  }
+  function fill(patch: Partial<Fields>) {
+    const next = { ...patch, name: patch.name || patch.subcategory || "" };
+    const copy = { ...draft };
+    for (const key of Object.keys(next) as (keyof Fields)[]) {
+      if (
+        (key === "category" && chosenCategory.current) ||
+        copy[key] !== blank[key]
+      )
+        continue;
+      Object.assign(copy, { [key]: next[key] });
+      Object.assign(suggested.current, { [key]: next[key] });
+    }
+    change(copy);
+  }
   function advance(remaining: PendingPhoto[]) {
     const patch = remaining[0]?.suggestion;
+    suggested.current = patch
+      ? { ...patch, name: patch.name || patch.subcategory || "" }
+      : {};
+    chosenCategory.current = false;
     queue(remaining);
-    change({ ...blank, ...patch, name: patch?.subcategory || "" });
+    change({
+      ...blank,
+      ...patch,
+      name: patch?.name || patch?.subcategory || "",
+    });
     dialog.current?.scrollTo(0, 0);
   }
   const [summary, report] = useState<{
@@ -81,6 +121,9 @@ export function WardrobeApp() {
     favorites(false);
   }
   function close() {
+    crop(false);
+    suggested.current = {};
+    chosenCategory.current = false;
     show(null);
     warn("");
     queue([]);
@@ -166,6 +209,7 @@ export function WardrobeApp() {
   }
   async function load() {
     session.account = (await api<{ id: string }>("me")).id;
+    automate(localStorage.getItem("forma-photo-fill") === "true");
     const rows: Item[] = [];
     do {
       const page = await api<Item[]>("items?limit=100&offset=" + rows.length);
@@ -622,22 +666,24 @@ export function WardrobeApp() {
         ref={dialog}
         onCancel={(e) => {
           e.preventDefault();
-          if (!busy) close();
+          if (!busy) cropping ? crop(false) : close();
         }}
       >
         <div className="sheet">
           <div className="sheetTitle">
             <h2>
-              {mode === "import"
-                ? t("ייבוא ארון", "Import wardrobe")
-                : selected
-                  ? t("עריכת פריט", "Edit item")
-                  : t("הוספת פריט", "Add item")}
+              {cropping
+                ? t("חיתוך תמונה", "Crop photo")
+                : mode === "import"
+                  ? t("ייבוא ארון", "Import wardrobe")
+                  : selected
+                    ? t("עריכת פריט", "Edit item")
+                    : t("הוספת פריט", "Add item")}
             </h2>
             <button
               className="circle"
               disabled={busy}
-              onClick={close}
+              onClick={() => (cropping ? crop(false) : close())}
               aria-label={t("סגירה", "Close")}
             >
               <X />
@@ -716,253 +762,319 @@ export function WardrobeApp() {
             </>
           ) : (
             mode && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  save();
-                }}
-              >
-                <fieldset disabled={busy}>
-                  {files.length > 0 || selected?.photo_version ? (
-                    <div className="portrait">
-                      {files.length ? (
-                        <Preview file={files[0]} />
-                      ) : (
-                        <Picture item={selected!} full />
-                      )}
-                      <button
-                        type="button"
-                        className="plain"
-                        onClick={() =>
-                          files.length
-                            ? files.length > 1
-                              ? advance(files.slice(1))
-                              : queue([])
-                            : show("removePhoto")
-                        }
-                      >
-                        {t("הסרת תמונה", "Remove photo")}
-                      </button>
-                    </div>
-                  ) : null}
-                  {files[0] && (
-                    <Recognition
-                      batch={
-                        selected
-                          ? undefined
-                          : (crops) => advance([...crops, ...files.slice(1)])
-                      }
-                      file={files[0]}
-                      {...{ run, lang, items }}
-                      apply={(patch, photo) => {
-                        change({
-                          ...draft,
-                          ...patch,
-                          name: draft.name || patch.subcategory || "",
-                        });
-                        if (photo) queue([photo, ...files.slice(1)]);
-                      }}
-                    />
-                  )}
-                  <div className="picker">
-                    {[false, true].map((camera) => (
-                      <label key={String(camera)}>
-                        {camera ? <Camera /> : <ImagePlus />}
-                        {camera ? t("צילום", "Camera") : t("גלריה", "Gallery")}
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          capture={camera ? "environment" : undefined}
-                          multiple={!camera && !selected}
-                          onChange={(e) => {
-                            const input = Array.from(e.target.files || []);
-                            if (input.length) queue(input);
-                            e.target.value = "";
-                          }}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                  <p className="hint">
-                    {files.length > 1
-                      ? files.length +
-                        t(
-                          " תמונות בתור, פריט אחד לכל תמונה",
-                          " photos queued, one item per photo",
-                        )
-                      : t(
-                          "אפשר גם בלי תמונה · עד 12MB · JPG, PNG, WebP",
-                          "Photo optional · 12MB max · JPG, PNG, WebP",
+              <>
+                {cropping && files[0] && (
+                  <CropEditor
+                    file={files[0]}
+                    lang={lang}
+                    cancel={() => crop(false)}
+                    done={(photo) => {
+                      replacePhotos([photo, ...files.slice(1)]);
+                      crop(false);
+                    }}
+                  />
+                )}
+                <form
+                  hidden={cropping}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    save();
+                  }}
+                >
+                  <fieldset disabled={busy}>
+                    {files.length > 0 || selected?.photo_version ? (
+                      <div className="portrait">
+                        {files.length ? (
+                          <Preview file={files[0]} />
+                        ) : (
+                          <Picture item={selected!} full />
                         )}
-                  </p>
-                  <label>
-                    {t("שם הפריט", "Item name")}
-                    <input
-                      required
-                      maxLength={160}
-                      value={draft.name}
-                      onChange={(e) =>
-                        change({ ...draft, name: e.target.value })
-                      }
-                    />
-                  </label>
-                  <div className="pairs">
-                    <label>
-                      {t("קטגוריה", "Category")}
-                      <select
-                        value={draft.category}
-                        onChange={(e) =>
-                          change({
-                            ...draft,
-                            category: e.target.value as Fields["category"],
-                          })
+                        <div className="photoTools">
+                          {files.length > 0 && (
+                            <button
+                              type="button"
+                              className="secondary"
+                              onClick={() => {
+                                crop(true);
+                                dialog.current?.scrollTo(0, 0);
+                              }}
+                            >
+                              {t("חיתוך תמונה", "Crop photo")}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="plain"
+                            onClick={() =>
+                              files.length
+                                ? files.length > 1
+                                  ? advance(files.slice(1))
+                                  : replacePhotos([])
+                                : show("removePhoto")
+                            }
+                          >
+                            {t("הסרת תמונה", "Remove photo")}
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                    {files[0] && (
+                      <Recognition
+                        batch={
+                          selected
+                            ? undefined
+                            : (crops) => advance([...crops, ...files.slice(1)])
                         }
-                      >
-                        {options}
-                      </select>
-                    </label>
-                    <label>
-                      {t("תת־קטגוריה", "Subcategory")}
-                      <input
-                        maxLength={60}
-                        value={draft.subcategory}
-                        onChange={(e) =>
-                          change({ ...draft, subcategory: e.target.value })
-                        }
-                      />
-                    </label>
-                    <label>
-                      {t("צבע", "Color")}
-                      <input
-                        maxLength={80}
-                        value={draft.color}
-                        onChange={(e) =>
-                          change({ ...draft, color: e.target.value })
-                        }
-                      />
-                    </label>
-                    <label>
-                      {t("מצב", "Status")}
-                      <select
-                        value={draft.status}
-                        onChange={(e) =>
-                          change({
-                            ...draft,
-                            status: e.target.value as Fields["status"],
-                          })
-                        }
-                      >
-                        {stateOptions}
-                      </select>
-                    </label>
-                    {(["weather", "formal_level"] as const).map((k) => (
-                      <label key={k}>
-                        {k === "weather"
-                          ? t("מזג אוויר · קר עד חם", "Weather · cold to hot")
-                          : t("רשמיות", "Formality")}
-                        <select
-                          value={draft[k] ?? ""}
-                          onChange={(e) =>
+                        file={files[0]}
+                        auto={auto && !selected}
+                        suggest={selected ? undefined : fill}
+                        {...{ run, lang, items }}
+                        apply={(patch, photo) => {
+                          if (!selected) fill(patch);
+                          else
                             change({
                               ...draft,
-                              [k]: Number(e.target.value) || null,
-                            })
-                          }
-                        >
-                          <option value="">—</option>
-                          {[1, 2, 3, 4, 5].map((n) => (
-                            <option key={n}>{n}</option>
-                          ))}
-                        </select>
-                      </label>
-                    ))}
-                  </div>
-                  <details
-                    className="attributes"
-                    open={!!(draft.secondary_color || draft.pattern)}
-                  >
-                    <summary>
-                      {t(
-                        "צבע נוסף, דוגמה, סגנון, עונה ובד",
-                        "Second color, pattern, style, season and fabric",
-                      )}
-                    </summary>
-                    <div className="pairs">
-                      {(
-                        [
-                          "secondary_color",
-                          "pattern",
-                          "style_tag",
-                          "season",
-                          "material",
-                        ] as const
-                      ).map((k, n) => (
-                        <label key={k}>
-                          {
-                            [
-                              t("צבע נוסף", "Second color"),
-                              t("דוגמה", "Pattern"),
-                              t("סגנון", "Style"),
-                              t("עונה", "Season"),
-                              t("בד לפי התווית", "Fabric from label"),
-                            ][n]
-                          }
+                              ...patch,
+                              name: draft.name || patch.subcategory || "",
+                            });
+                          if (photo) queue([photo, ...files.slice(1)]);
+                        }}
+                      />
+                    )}
+                    {!selected && (
+                      <>
+                        <label className="autoPhoto">
                           <input
-                            value={draft[k]}
-                            maxLength={60}
-                            onChange={(e) =>
-                              change({ ...draft, [k]: e.target.value })
-                            }
+                            type="checkbox"
+                            checked={auto}
+                            onChange={(e) => {
+                              automate(e.target.checked);
+                              localStorage.setItem(
+                                "forma-photo-fill",
+                                String(e.target.checked),
+                              );
+                            }}
+                          />
+                          {t("מילוי אוטומטי מתמונה", "Auto-fill from photo")}
+                        </label>
+                        <small className="autoHint">
+                          {t(
+                            "בהפעלה, התמונה נשלחת לשרת Forma לזיהוי מיד עם הבחירה. לחיתוך פרטי כבו לפני בחירת תמונה. הבחירה נשמרת במכשיר.",
+                            "When enabled, photos are sent to Forma for analysis on selection. Turn off before picking to crop privately. Remembered on this device.",
+                          )}
+                        </small>
+                      </>
+                    )}
+                    <div className="picker">
+                      {[false, true].map((camera) => (
+                        <label key={String(camera)}>
+                          {camera ? <Camera /> : <ImagePlus />}
+                          {camera
+                            ? t("צילום", "Camera")
+                            : t("גלריה", "Gallery")}
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            capture={camera ? "environment" : undefined}
+                            multiple={!camera && !selected}
+                            onChange={(e) => {
+                              const input = Array.from(e.target.files || []);
+                              if (input.length) replacePhotos(input);
+                              e.target.value = "";
+                            }}
                           />
                         </label>
                       ))}
                     </div>
-                  </details>
-                  <label className="worn">
-                    <input
-                      type="checkbox"
-                      checked={draft.favorite}
-                      onChange={(e) =>
-                        change({ ...draft, favorite: e.target.checked })
+                    <p className="hint">
+                      {files.length > 1
+                        ? files.length +
+                          t(
+                            " תמונות בתור, פריט אחד לכל תמונה",
+                            " photos queued, one item per photo",
+                          )
+                        : t(
+                            "אפשר גם בלי תמונה · עד 12MB · JPG, PNG, WebP",
+                            "Photo optional · 12MB max · JPG, PNG, WebP",
+                          )}
+                    </p>
+                    <label>
+                      {t("שם הפריט", "Item name")}
+                      <input
+                        required
+                        maxLength={160}
+                        value={draft.name}
+                        onChange={(e) =>
+                          change({ ...draft, name: e.target.value })
+                        }
+                      />
+                    </label>
+                    <div className="pairs">
+                      <label>
+                        {t("קטגוריה", "Category")}
+                        <select
+                          value={draft.category}
+                          onChange={(e) => {
+                            chosenCategory.current = true;
+                            change({
+                              ...draft,
+                              category: e.target.value as Fields["category"],
+                            });
+                          }}
+                        >
+                          {options}
+                        </select>
+                      </label>
+                      <label>
+                        {t("תת־קטגוריה", "Subcategory")}
+                        <input
+                          maxLength={60}
+                          value={draft.subcategory}
+                          onChange={(e) =>
+                            change({ ...draft, subcategory: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        {t("צבע", "Color")}
+                        <input
+                          maxLength={80}
+                          value={draft.color}
+                          onChange={(e) =>
+                            change({ ...draft, color: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        {t("מצב", "Status")}
+                        <select
+                          value={draft.status}
+                          onChange={(e) =>
+                            change({
+                              ...draft,
+                              status: e.target.value as Fields["status"],
+                            })
+                          }
+                        >
+                          {stateOptions}
+                        </select>
+                      </label>
+                      {(["weather", "formal_level"] as const).map((k) => (
+                        <label key={k}>
+                          {k === "weather"
+                            ? t("מזג אוויר · קר עד חם", "Weather · cold to hot")
+                            : t("רשמיות", "Formality")}
+                          <select
+                            value={draft[k] ?? ""}
+                            onChange={(e) =>
+                              change({
+                                ...draft,
+                                [k]: Number(e.target.value) || null,
+                              })
+                            }
+                          >
+                            <option value="">—</option>
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <option key={n}>{n}</option>
+                            ))}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                    <details
+                      className="attributes"
+                      open={
+                        !!(
+                          draft.secondary_color ||
+                          draft.pattern ||
+                          draft.season ||
+                          draft.style_tag
+                        )
                       }
-                    />
-                    {t("מועדף", "Favorite")}
-                  </label>
-                  <button disabled={!draft.name.trim()} className="primary">
-                    <Check />
-                    {files.length > 1
-                      ? t("שמירה והמשך", "Save & next")
-                      : t("שמירה", "Save")}
-                  </button>
-                  {selected?.status === "available" && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={
-                        files.length > 0 ||
-                        JSON.stringify(fields(selected)) !==
-                          JSON.stringify(draft)
-                      }
-                      onClick={() => {
-                        start(selected.id);
-                        close();
-                      }}
                     >
-                      {t("לוק עם הפריט הזה", "Style this item")}
+                      <summary>
+                        {t(
+                          "צבע נוסף, דוגמה, סגנון, עונה ובד",
+                          "Second color, pattern, style, season and fabric",
+                        )}
+                      </summary>
+                      <div className="pairs">
+                        {(
+                          [
+                            "secondary_color",
+                            "pattern",
+                            "style_tag",
+                            "season",
+                            "material",
+                          ] as const
+                        ).map((k, n) => (
+                          <label key={k}>
+                            {
+                              [
+                                t("צבע נוסף", "Second color"),
+                                t("דוגמה", "Pattern"),
+                                t("סגנון", "Style"),
+                                t("עונה", "Season"),
+                                t("בד לפי התווית", "Fabric from label"),
+                              ][n]
+                            }
+                            <input
+                              value={draft[k]}
+                              maxLength={60}
+                              onChange={(e) =>
+                                change({ ...draft, [k]: e.target.value })
+                              }
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </details>
+                    <label className="worn">
+                      <input
+                        type="checkbox"
+                        checked={draft.favorite}
+                        onChange={(e) =>
+                          change({ ...draft, favorite: e.target.checked })
+                        }
+                      />
+                      {t("מועדף", "Favorite")}
+                    </label>
+                    <button disabled={!draft.name.trim()} className="primary">
+                      <Check />
+                      {files.length > 1
+                        ? t("שמירה והמשך", "Save & next")
+                        : t("שמירה", "Save")}
                     </button>
-                  )}
-                  {selected && (
-                    <button
-                      type="button"
-                      className="plain"
-                      onClick={() => show("delete")}
-                    >
-                      <Trash2 />
-                      {t("מחיקת פריט", "Delete item")}
-                    </button>
-                  )}
-                </fieldset>
-              </form>
+                    {selected?.status === "available" && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={
+                          files.length > 0 ||
+                          JSON.stringify(fields(selected)) !==
+                            JSON.stringify(draft)
+                        }
+                        onClick={() => {
+                          start(selected.id);
+                          close();
+                        }}
+                      >
+                        {t("לוק עם הפריט הזה", "Style this item")}
+                      </button>
+                    )}
+                    {selected && (
+                      <button
+                        type="button"
+                        className="plain"
+                        onClick={() => show("delete")}
+                      >
+                        <Trash2 />
+                        {t("מחיקת פריט", "Delete item")}
+                      </button>
+                    )}
+                  </fieldset>
+                </form>
+              </>
             )
           )}
           {problem}

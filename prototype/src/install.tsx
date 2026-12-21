@@ -9,6 +9,7 @@ interface InstallEvent extends Event {
 
 const revision = "forma-auth-change";
 export function sessionChanged() {
+  localStorage.removeItem("forma-photo-fill");
   localStorage.setItem(revision, String(Date.now()));
 }
 

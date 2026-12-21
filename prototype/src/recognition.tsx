@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, groups, type Fields, type Item } from "./closet";
 export type Region = {
   category?: Fields["category"];
@@ -37,7 +37,36 @@ export const translations: Record<string, string> = {
   teal: "טורקיז",
 };
 export type PendingPhoto = File & { suggestion?: Partial<Fields> };
+// Only reuse a preference when at least two matching items agree.
+// Do not infer fabric, weight, availability or favorites from pixels.
+export function closetHints(items: Item[], r: Region): Partial<Fields> {
+  if (!r.category || !r.kind) return {};
+  const names = [r.kind, translations[r.kind]]
+    .filter(Boolean)
+    .map((n) => n.toLowerCase());
+  const matches = items.filter(
+    (i) =>
+      i.category === r.category &&
+      names.includes(i.subcategory.trim().toLowerCase()),
+  );
+  const hints: Partial<Fields> = {};
+  for (const key of [
+    "style_tag",
+    "season",
+    "formal_level",
+    "weather",
+  ] as const) {
+    const values = matches
+      .map((i) => i[key])
+      .filter((v) => v !== null && v !== "");
+    if (values.length >= 2 && values.every((v) => v === values[0]))
+      Object.assign(hints, { [key]: values[0] });
+  }
+  return hints;
+}
 export function Recognition({
+  auto = false,
+  suggest,
   batch,
   file,
   run,
@@ -45,8 +74,10 @@ export function Recognition({
   items,
   apply,
 }: {
+  auto?: boolean;
+  suggest?: (patch: Partial<Fields>) => void;
   batch?: (files: PendingPhoto[]) => void;
-  file: File;
+  file: PendingPhoto;
   lang: number;
   items: Item[];
   run: (task: () => Promise<void>) => Promise<void>;
@@ -57,9 +88,22 @@ export function Recognition({
   const t = (he: string, en: string) => (lang ? en : he);
   const local = (key: string) => (lang ? key : translations[key] || key);
   const details = (r: Region) => ({
+    ...(batch ? closetHints(items, r) : {}),
     ...(r.category
-      ? { category: r.category, subcategory: local(r.kind!) }
-      : {}),
+      ? {
+          category: r.category,
+          ...(r.kind
+            ? { subcategory: local(r.kind) }
+            : {
+                name:
+                  r.category === "Top"
+                    ? t("פריט עליון", "Top")
+                    : t("נעליים", "Footwear"),
+              }),
+        }
+      : batch
+        ? { category: "Other" as const }
+        : {}),
     ...(r.striped ? { pattern: t("פסים", "Stripes") } : {}),
     ...(r.colors.length > 1 ? { secondary_color: local(r.colors[1]) } : {}),
     ...(r.colors.length ? { color: local(r.colors[0]) } : {}),
@@ -73,25 +117,27 @@ export function Recognition({
       ),
       { suggestion: details(r) },
     );
+  function identify() {
+    return run(async () => {
+      const body = new FormData();
+      body.append("photo", file);
+      const result = await api<Result>("recognize", "POST", body);
+      set({ file, result });
+      if (result.regions.length === 1) suggest?.(details(result.regions[0]));
+    });
+  }
+  useEffect(() => {
+    if (auto && !file.suggestion && analysis?.file !== file) void identify();
+  }, [auto, file]);
   return (
     <div className="scan">
-      <button
-        className="secondary"
-        type="button"
-        onClick={() =>
-          run(async () => {
-            const body = new FormData();
-            body.append("photo", file);
-            set({ file, result: await api<Result>("recognize", "POST", body) });
-          })
-        }
-      >
+      <button className="secondary" type="button" onClick={identify}>
         {t("זיהוי והסרת רקע", "Identify & cut out")}
       </button>
       <small>
         {t(
-          "ניתוח מקומי · מומלץ לצלם פריטים בנפרד על רקע אחיד ומנוגד",
-          "Local analysis · Space pieces apart on a contrasting plain surface",
+          "זיהוי בשרת Forma · מומלץ לצלם על רקע אחיד ומנוגד",
+          "Processed on the Forma server · Use a contrasting plain surface",
         )}
       </small>
       {result && (
@@ -107,10 +153,20 @@ export function Recognition({
                 "לא נמצא מתאר ברור. אפשר למלא ידנית או לצלם שוב.",
                 "No clear outline. Enter details manually or retake.",
               )
-            : t(
-                "יש לבדוק את ההצעה לפני השמירה.",
-                "Review suggestions before saving.",
-              )}
+            : result.regions.length > 1
+              ? t(
+                  "בחרו פריט או בדקו כל גזירה בנפרד.",
+                  "Choose a piece or review each cutout.",
+                )
+              : suggest
+                ? t(
+                    "הפרטים שזוהו מולאו לבדיקה. אפשר לערוך לפני השמירה.",
+                    "Review and edit suggested fields before saving.",
+                  )
+                : t(
+                    "יש לבדוק את ההצעה לפני השמירה.",
+                    "Review suggestions before saving.",
+                  )}
           {batch && result.regions.length > 1 && (
             <button
               type="button"
@@ -129,9 +185,19 @@ export function Recognition({
                   src={"data:image/webp;base64," + r.photo}
                 />
                 <div>
+                  {batch && Object.keys(closetHints(items, r)).length > 0 && (
+                    <small>
+                      {t(
+                        "כולל הצעות מפריטים דומים בארון",
+                        "Includes suggestions from similar items in your closet",
+                      )}
+                    </small>
+                  )}
                   {r.category ? (
                     <>
-                      {groups[r.category][lang]} · {patch.subcategory}
+                      {groups[r.category][lang]} ·{" "}
+                      {patch.subcategory ||
+                        t("סוג מדויק לא ודאי", "Subtype uncertain")}
                       <small>
                         {t("ציון מודל", "Model score")} {r.score} / 1
                       </small>
