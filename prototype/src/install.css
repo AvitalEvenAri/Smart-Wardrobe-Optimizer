@@ -1,0 +1,105 @@
+.installGuide {
+  padding: clamp(18px, 5vw, 32px);
+  text-align: center;
+}
+.installGuide img {
+  border-radius: 20px;
+}
+.installGuide h2 {
+  margin: 12px 0 20px;
+  font-size: 1.55rem;
+}
+.dismissGuide {
+  position: absolute;
+  inset-inline-end: 10px;
+  top: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.platforms {
+  display: flex;
+  background: var(--neutral);
+  padding: 4px;
+  border-radius: 22px;
+}
+.platforms button {
+  flex: auto;
+  min-height: 44px;
+  font-size: 0.875rem;
+  border-radius: 18px;
+}
+.platforms button[aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--accent);
+  font-weight: 700;
+  box-shadow: 0 2px 8px #22172b12;
+}
+.installGuide ol {
+  text-align: start;
+  line-height: 1.55;
+  padding-inline-start: 1.5em;
+}
+.installGuide li {
+  padding-inline-start: 5px;
+  margin-block: 12px;
+}
+.installGuide li::marker {
+  color: var(--accent);
+  font-weight: bold;
+}
+.installGuide small {
+  display: block;
+  padding-top: 16px;
+  margin-top: 20px;
+  border-top: 1px solid var(--hair);
+  color: var(--muted);
+}
+.disconnect {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  inset-inline: 0;
+  z-index: 1000;
+  background: var(--action);
+  color: var(--on-action);
+  padding: 8px;
+  text-align: center;
+  pointer-events: none;
+}
+.real header {
+  padding-top: env(safe-area-inset-top);
+}
+.real {
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+.real .tools .installButton {
+  justify-content: center;
+  min-width: 44px;
+}
+@media (max-width: 740px) {
+  .real .bar .tools {
+    gap: 4px;
+  }
+  .real .bar .tools button {
+    min-width: 44px;
+    justify-content: center;
+  }
+  .real :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}
+@media (max-width: 370px) {
+  .real .bar {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 0;
+    justify-content: center;
+    padding-block: 6px;
+  }
+  .real .bar .tools {
+    justify-content: space-between;
+    width: 100%;
+  }
+}
