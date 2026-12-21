@@ -1,0 +1,194 @@
+.muse {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 22px;
+  align-items: start;
+}
+.muse > section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-radius: 26px;
+  background: var(--panel);
+  border: 1px solid var(--hair);
+  padding: clamp(16px, 2.5vw, 32px);
+}
+.muse h2 {
+  margin: 8px 0 14px;
+  font-size: clamp(24px, 3vw, 34px);
+  letter-spacing: -0.035em;
+}
+.muse h3 {
+  border-block-start: 1px solid var(--hair);
+  padding-top: 18px;
+}
+.muse .moodboard {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  aspect-ratio: 1.3;
+  gap: 6px;
+  direction: ltr;
+  margin-bottom: 20px;
+}
+.muse .editorial {
+  display: block;
+  width: auto;
+  height: auto;
+  position: static;
+  border-radius: 13px;
+}
+.muse .editorial:first-child {
+  grid-row: span 2;
+}
+.muse .reference {
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--page);
+  margin-bottom: 18px;
+}
+.muse .reference img {
+  width: auto;
+  height: auto;
+  max-height: 390px;
+  max-width: 100%;
+  display: block;
+  margin: auto;
+}
+.muse .sampling {
+  cursor: crosshair;
+}
+.muse small {
+  display: block;
+  line-height: 1.55;
+  margin: 5px 0;
+}
+.muse p {
+  line-height: 1.55;
+  margin: 8px 0 18px;
+}
+.muse .choosePhoto,
+.muse button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.muse .choosePhoto {
+  position: relative;
+  border: 1px dashed var(--accent);
+  background: var(--selected);
+  color: var(--accent);
+  font-weight: 600;
+  padding: 12px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.muse .choosePhoto input {
+  cursor: pointer;
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  height: 100%;
+}
+.muse .choosePhoto:focus-within {
+  outline: 2px solid var(--accent);
+}
+.muse :is(.primary, .secondary) {
+  margin-block: 12px;
+  width: 100%;
+}
+.muse .bookmark,
+.muse .pair,
+.muse .target header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.muse .bookmark button:first-child {
+  display: block;
+  text-align: start;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-weight: 600;
+}
+.muse .bookmark button:last-child,
+.muse .target header button {
+  width: 44px;
+  flex: none;
+}
+.muse .two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.muse label {
+  display: block;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.muse article,
+.saveMuse {
+  border-top: 1px solid var(--hair);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.muse .target header {
+  position: static;
+  background: transparent;
+  height: auto;
+  padding: 0;
+  border: 0;
+  margin: 0 0 10px;
+}
+.muse .target header strong,
+.muse .pair > div {
+  flex: 1;
+}
+.muse .pair {
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.muse .pair b {
+  display: block;
+  color: var(--accent);
+  margin-top: 5px;
+}
+.muse .pair > div {
+  min-width: 120px;
+}
+.muse article img,
+.muse .pair > span {
+  width: clamp(70px, 10vw, 130px);
+  height: clamp(88px, 12vw, 154px);
+  object-fit: contain;
+  border-radius: 15px;
+  background: var(--page);
+}
+.muse .pair > span {
+  display: grid;
+  place-items: center;
+}
+.muse .target header img {
+  width: 64px;
+  height: 75px;
+}
+.muse a {
+  color: var(--accent);
+}
+@media (max-width: 760px) {
+  .muse {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .muse .pair > div {
+    min-width: 100px;
+  }
+  .muse .pair {
+    gap: 6px;
+  }
+}
