@@ -15,9 +15,10 @@ const licenses = [
       pkg + "\n" + readFileSync("node_modules/" + pkg + "/LICENSE", "utf8"),
   )
   .join("\n\n");
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  publicDir: mode === "hosted" ? "pwa" : false,
   plugins: [
-    viteSingleFile(),
+    mode !== "hosted" && viteSingleFile(),
     {
       name: "licenses",
       transformIndexHtml(html) {
@@ -28,5 +29,8 @@ export default defineConfig({
       },
     },
   ],
-  build: { assetsInlineLimit: 4000000 },
-});
+  build:
+    mode === "hosted"
+      ? { outDir: "dist/live", assetsInlineLimit: 0 }
+      : { assetsInlineLimit: 4000000 },
+}));

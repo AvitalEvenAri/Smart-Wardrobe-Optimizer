@@ -15,7 +15,10 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from sqlalchemy.dialects.postgresql import insert
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.responses import FileResponse
+from starlette.staticfiles import StaticFiles
 
 from backend.advisor import interpret, purchase
 from backend.auth import digest
@@ -49,7 +52,7 @@ from storage import StorageError, decode_items
 from weather_service import WeatherService
 
 bearer = HTTPBearer(auto_error=False)
-client_file = Path(__file__).resolve().parents[1] / "prototype" / "dist" / "index.html"
+client_file = Path(__file__).resolve().parents[1] / "prototype" / "dist" / "live" / "index.html"
 
 
 class ItemInput(BaseModel):
@@ -171,6 +174,37 @@ app.add_middleware(
     allowed_hosts=[PREVIEW_HOST] if PREVIEW_HOST else ["localhost", "127.0.0.1", "test"],
 )
 app.include_router(router)
+app.mount(
+    "/assets",
+    GZipMiddleware(
+        StaticFiles(directory=client_file.parent / "assets", check_dir=False), minimum_size=1024
+    ),
+    name="assets",
+)
+
+
+def public_file(filename: str, media_type: str):
+    path = client_file.parent / filename
+    if not path.is_file():
+        raise HTTPException(503, "Build the web client first")
+    return FileResponse(path, media_type=media_type)
+
+
+@app.get("/icon-{size}.png", include_in_schema=False)
+def app_icon(size: int):
+    if size not in (180, 192, 512):
+        raise HTTPException(404)
+    return public_file(f"icon-{size}.png", "image/png")
+
+
+@app.get("/sw.js", include_in_schema=False)
+def worker():
+    return public_file("sw.js", "text/javascript")
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def manifest():
+    return public_file("manifest.webmanifest", "application/manifest+json")
 
 
 @app.exception_handler(sa.exc.SQLAlchemyError)
@@ -215,14 +249,22 @@ async def private_responses(request: Request, call_next):
                 or "transfer-encoding" in request.headers
             ):
                 return Response(status_code=413)
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
     response = await call_next(request)
+    public_asset = request.url.path.startswith("/assets/") and response.status_code in (200, 304)
     response.headers.update(
         {
-            "Cache-Control": "no-store",
+            "Cache-Control": "public, max-age=31536000, immutable" if public_asset else "no-store",
+            "Cross-Origin-Resource-Policy": "same-origin",
+            "Permissions-Policy": "geolocation=(), microphone=(), payment=()",
             "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "no-referrer",
             "X-Frame-Options": "DENY",
-            "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; font-src data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+            "Content-Security-Policy": "default-src 'none'; script-src 'self'; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
         }
     )
     return response
@@ -235,6 +277,11 @@ def frontend(request: Request):
         raise HTTPException(503, "Build the web client first")
     html = client_file.read_text(encoding="utf-8")
     if request.url.path == "/":
+        html = html.replace(
+            "</head>",
+            '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"></head>',
+            1,
+        )
         marker = "data-live data-invite" if os.getenv("FORMA_INVITE") else "data-live"
         html = html.replace("<html ", f"<html {marker} ", 1)
     return HTMLResponse(html)

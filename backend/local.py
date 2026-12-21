@@ -25,7 +25,7 @@ def main(*, cloud=False, prepare_only=False):
             bindir = Path(package.origin).parent / "pginstall" / "bin"
     if not (bindir / "initdb").is_file():
         raise SystemExit("Set PG_BIN to the PostgreSQL bin directory.")
-    if not (ROOT / "prototype/dist/index.html").is_file():
+    if not (ROOT / "prototype/dist/live/index.html").is_file():
         raise SystemExit("Build the client first: cd prototype && npm ci && npm run build")
     data = ROOT / ".local" / ("cloud-pgdata" if cloud else "pgdata")
     data.parent.mkdir(exist_ok=True, mode=0o700)
