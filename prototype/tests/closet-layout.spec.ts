@@ -23,7 +23,7 @@ async function setup(page: Page, lang: string) {
     localStorage.setItem("lang", language);
     Object.defineProperty(navigator, "standalone", { value: true });
   }, lang);
-  await page.route("**/*", (route) => {
+  await page.route(/^https?:/, (route) => {
     const url = new URL(route.request().url());
     if (url.origin === origin) {
       if (url.pathname === "/")
@@ -319,7 +319,18 @@ test("Hebrew crop stays local until analysis and protects manual changes", async
     page.getByRole("button", { name, exact: true });
   await button("הוספת פריט").tap();
   await page.locator("input[multiple]").setInputFiles("pwa/icon-512.png");
-  await button("חיתוך תמונה").tap();
+  await page
+    .locator(".portrait img")
+    .evaluate((img: HTMLImageElement) => img.decode());
+  const cropButton = button("חיתוך תמונה");
+  await cropButton.evaluate((el) =>
+    el.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await cropButton.tap();
+  await expect(page.locator(".cropEditor")).toBeVisible();
+  await page
+    .locator(".cropStage img")
+    .evaluate((img: HTMLImageElement) => img.decode());
   const frame = page.locator(".cropFrame");
   await expect(frame).toBeVisible();
   const point = (await frame.boundingBox())!;
