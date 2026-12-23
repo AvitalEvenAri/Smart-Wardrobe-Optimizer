@@ -7,7 +7,7 @@
 .cropStage {
   position: relative;
   display: inline-block;
-  max-width: 100%;
+  max-width: calc(100% - 16px);
   vertical-align: top;
   isolation: isolate;
   touch-action: none;

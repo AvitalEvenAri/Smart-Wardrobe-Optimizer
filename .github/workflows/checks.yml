@@ -27,7 +27,12 @@ jobs:
         run: |
           export PG_BIN="$(pg_config --bindir)"
           test -x "$PG_BIN/initdb"
-          LIVE_BROWSER=1 REQUIRE_POSTGRES=1 python -m pytest -q
+          LIVE_BROWSER=1 REQUIRE_POSTGRES=1 python -m pytest -q --tb=short | tee "$RUNNER_TEMP/pytest.log"
+        shell: bash
+      - name: Annotate failing test locations without request or account data
+        if: failure()
+        run: |
+          grep -oE 'tests/live[.]mjs:[0-9]+|tests/test_[a-z_]+[.]py:[0-9]+|tests/test_[a-z_]+[.]py::test_[a-z_0-9]+|TimeoutError|ExpectError' "$RUNNER_TEMP/pytest.log" | sort -u | sed 's/^/::error::/' || true
   prototype:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
