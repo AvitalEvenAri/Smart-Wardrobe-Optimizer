@@ -339,7 +339,7 @@ test("Hebrew crop stays local until analysis and protects manual changes", async
   ).toBeLessThanOrEqual(1);
   await button("איפוס").tap();
   await expect(page.getByRole("slider", { name: "שמאל" })).toHaveValue("0");
-  await page.getByRole("slider", { name: "שמאל" }).press("PageUp");
+  await page.getByRole("slider", { name: "שמאל" }).fill("10");
   await button("אישור חיתוך").tap();
   await expect
     .poll(() =>

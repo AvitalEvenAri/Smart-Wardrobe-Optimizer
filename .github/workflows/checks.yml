@@ -47,4 +47,4 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: npm test
       - name: Check signed-in mobile layout on WebKit
-        run: QA_WEBKIT=1 npx playwright test tests/closet-layout.spec.ts
+        run: QA_WEBKIT=1 npx playwright test tests/closet-layout.spec.ts --reporter=github,line
