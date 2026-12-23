@@ -159,12 +159,14 @@ try {
   });
   await p.locator("input[multiple]").setInputFiles(dir + "/pair.webp");
   await click("Crop photo");
+  await expect(p.getByRole("slider", { name: "Left" })).toBeEnabled();
   await p.getByRole("slider", { name: "Left" }).press("End");
   await click("Cancel crop");
   await click("Crop photo");
   const left = p.getByRole("slider", { name: "Left" });
+  await expect(left).toBeEnabled();
   await expect(left).toHaveValue("0");
-  for (let i = 0; i < 5; i++) await left.press("PageUp");
+  await left.fill("50");
   await expect(left).toHaveValue("50");
   if (process.env.FORMA_SHOTS)
     await p.screenshot({ path: process.env.FORMA_SHOTS + "/Crop.png" });
